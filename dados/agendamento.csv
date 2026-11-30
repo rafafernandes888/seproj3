@@ -1,0 +1,4 @@
+id_agendamento,id_incidente,id_responsavel,tipo,data_hora_prevista,estado,data_hora_realizacao
+1,1,3,Recolha,2026-11-20 10:00,Não realizado,
+2,1,3,Recolha,2026-11-23 10:00,Agendado,
+3,5,3,Recolha,2026-11-18 09:00,Realizado,2026-11-18 09:15
