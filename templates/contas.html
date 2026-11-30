@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block conteudo %}
+<h1>Gerir contas</h1>
+<p class="sub">Crie contas e atribua perfis. O username é gerado automaticamente (U002, U003…).</p>
+
+<table class="tabela" style="margin-bottom:24px">
+  <thead><tr><th>Username</th><th>Nome</th><th>Email</th><th>Perfil</th><th>Departamento</th><th>Estado</th><th></th></tr></thead>
+  <tbody>
+    {% for c in contas %}
+    <tr>
+      <td><b>{{ L.username(c.id_utilizador) }}</b></td>
+      <td>{{ c.nome }}</td>
+      <td>{{ c.email }}</td>
+      <td>{{ c.perfil }}</td>
+      <td>{{ c.departamento or '' }}</td>
+      <td>{{ badge('Ativa' if c.ativo else 'Inativa') }}</td>
+      <td class="acoes"><a class="btn btn-peq" href="{{ url_for('editar_conta', id_utilizador=c.id_utilizador) }}">Editar</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<form method="post" class="cartao">
+  <h2>Nova conta</h2>
+  <div class="campos">
+    <div><label for="nome">Nome *</label><input id="nome" name="nome" value="{{ form.nome }}" required></div>
+    <div><label for="email">Email *</label><input id="email" name="email" type="email" value="{{ form.email }}" required></div>
+    <div>
+      <label for="perfil">Perfil *</label>
+      <select id="perfil" name="perfil">{% for p in L.PERFIS %}<option {{ 'selected' if form.perfil == p }}>{{ p }}</option>{% endfor %}</select>
+    </div>
+    <div>
+      <label for="departamento">Departamento</label>
+      <select id="departamento" name="departamento">{% for d in L.DEPARTAMENTOS %}<option {{ 'selected' if form.departamento == d }}>{{ d }}</option>{% endfor %}</select>
+    </div>
+    <div><label for="palavra_passe">Palavra-passe inicial *</label><input id="palavra_passe" name="palavra_passe" required minlength="4"></div>
+  </div>
+  <div class="botoes"><button class="btn btn-pri">Criar conta</button></div>
+</form>
+
+<section class="cartao">
+  <h2>Dados</h2>
+  <p class="mini">Para testar do zero ou preparar a apresentação. Qualquer uma das opções apaga os dados atuais.</p>
+  <div class="botoes">
+    <form method="post" action="{{ url_for('dados', modo='demo') }}"
+          onsubmit="return confirm('Apagar tudo e carregar os dados de demonstração?')">
+      <button class="btn">Carregar dados de demonstração</button>
+    </form>
+    <form method="post" action="{{ url_for('dados', modo='limpar') }}"
+          onsubmit="return confirm('Apagar tudo e ficar só com o administrador?')">
+      <button class="btn btn-perigo">Começar do zero</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

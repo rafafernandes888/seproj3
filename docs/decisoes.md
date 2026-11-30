@@ -4,10 +4,11 @@ Partimos do trabalho do CVDA (PL01–PL06) e do enunciado do projeto. Quando sim
 
 | # | Decisão | Porquê |
 |---|---|---|
-| D1 | **Python + Streamlit + SQLite** | Uma só linguagem para ecrãs, lógica e dados; código curto e legível que os 4 conseguem explicar; abre com duplo clique; BD real num único ficheiro. |
+| D1 | **Python + Flask (backend) + HTML/CSS (frontend) + SQLite** | Python fácil de ler e explicar; HTML/CSS dá controlo total do aspeto (igual aos wireframes); é uma app web com backend e frontend (nível opcional) sem a complexidade de React; SQLite não precisa de servidor. Começámos por testar Streamlit, mas o layout era difícil de controlar. React e Go + Docker foram avaliados e postos de lado (mais código, mais peças, sem ganho para o fluxo). |
 | D2 | Incidente ganha **título, departamento e prioridade** | Pedido no enunciado do projeto. A prioridade já estava prevista para a v2 no pitch. |
 | D3 | **Um só UTILIZADOR com o campo `perfil`** (em vez das 4 tabelas «é um» da PL04) | Os perfis não têm dados próprios; uma coluna chega e o código fica mais simples. |
-| D4 | **Entrada escolhendo o utilizador** (sem palavra-passe) | A autenticação não faz parte do fluxo pedido; é igual em qualquer sistema (já o dissemos no pitch). |
+| D4 | **Login com username U001… e palavra-passe cifrada (hash)**; a BD começa só com o administrador, que cria as contas | Cumpre o RF01/RF02 e o UC07. O username é o próprio id formatado, por isso não precisa de coluna extra. |
+| D10 | **Prioridade: o colaborador sugere, o responsável pode ajustar ao atribuir** | O enunciado pede a prioridade no registo; na prática a equipa de TI confirma (o utilizador tende a achar tudo urgente). A alteração fica no histórico. |
 | D5 | O **histórico (INTERVENCAO)** guarda tudo: registo, atribuições, intervenções, agendamentos e resultados; tem id próprio | O enunciado pede o histórico de todas as alterações. A chave id_incidente + timestamp podia repetir-se no mesmo minuto. |
 | D6 | **Recolha, reagendamento, entrega, material e reatribuição implementados** como no TO BE | São as decisões que defendemos no CVDA (sugestões do professor). |
 | D7 | **Entrega só depois de Resolvido e com recolha realizada** | Só faz sentido entregar um equipamento que foi recolhido e já está arranjado. |

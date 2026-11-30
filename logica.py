@@ -11,9 +11,12 @@ com uma mensagem clara (RNF02) e NADA é gravado.
   3. Ações do Colaborador   — registar incidente
   4. Ações do Responsável   — atribuir/reatribuir, agendar recolha/entrega
   5. Ações do Técnico       — registar intervenção, registar resultado da recolha/entrega
-  6. Ações do Administrador — criar conta
+  6. Ações do Administrador — criar e editar contas
+  7. Entrar (login)
 """
 from datetime import datetime
+
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from bd.db import ligar
 
@@ -38,6 +41,11 @@ def agora():
 def codigo(id_incidente):
     """1 -> 'INC-0001'"""
     return f"INC-{id_incidente:04d}"
+
+
+def username(id_utilizador):
+    """1 -> 'U001' (é com isto que se entra na aplicação)"""
+    return f"U{id_utilizador:03d}"
 
 
 def data_curta(texto):
@@ -68,7 +76,7 @@ def _historico(con, id_incidente, id_utilizador, texto, estado_novo=None):
 # ---------------------------------------------------------------------
 def utilizadores(perfil=None):
     if perfil:
-        return _executar("SELECT * FROM utilizador WHERE perfil = ? ORDER BY nome", (perfil,))
+        return _executar("SELECT * FROM utilizador WHERE perfil = ? AND ativo = 1 ORDER BY nome", (perfil,))
     return _executar("SELECT * FROM utilizador ORDER BY id_utilizador")
 
 
@@ -180,8 +188,9 @@ def registar_incidente(id_colaborador, titulo, descricao, categoria, departament
 # ---------------------------------------------------------------------
 # 4. Responsável
 # ---------------------------------------------------------------------
-def atribuir(id_incidente, id_tecnico, id_responsavel):
-    """UC03 · RNG03: só o responsável atribui. Na reatribuição o histórico mantém-se."""
+def atribuir(id_incidente, id_tecnico, id_responsavel, prioridade=None):
+    """UC03 · RNG03: só o responsável atribui. Na reatribuição o histórico mantém-se.
+    O responsável pode também ajustar a prioridade sugerida pelo colaborador."""
     inc = incidente(id_incidente)
     if inc["estado"] == "Resolvido":
         raise ErroRegra("Um incidente resolvido já não pode ser atribuído.")
@@ -190,6 +199,8 @@ def atribuir(id_incidente, id_tecnico, id_responsavel):
         raise ErroRegra("Escolha um técnico.")
     if inc["id_tecnico"] == id_tecnico:
         raise ErroRegra(f"O incidente já está atribuído a {tecnico['nome']}.")
+    if prioridade and prioridade not in PRIORIDADES:
+        raise ErroRegra("Prioridade inválida.")
     if inc["tecnico"]:
         texto = f"Reatribuído de {inc['tecnico']} para {tecnico['nome']}."
     else:
@@ -197,6 +208,9 @@ def atribuir(id_incidente, id_tecnico, id_responsavel):
     with ligar() as con:
         con.execute("UPDATE incidente SET id_tecnico = ? WHERE id_incidente = ?", (id_tecnico, id_incidente))
         _historico(con, id_incidente, id_responsavel, texto)
+        if prioridade and prioridade != inc["prioridade"]:
+            con.execute("UPDATE incidente SET prioridade = ? WHERE id_incidente = ?", (prioridade, id_incidente))
+            _historico(con, id_incidente, id_responsavel, f"Prioridade ajustada de {inc['prioridade']} para {prioridade}.")
 
 
 def agendar(id_incidente, id_responsavel, tipo, data_hora):
@@ -289,18 +303,60 @@ def registar_resultado(id_agendamento, id_tecnico, realizado):
 # ---------------------------------------------------------------------
 # 6. Administrador
 # ---------------------------------------------------------------------
-def criar_conta(nome, email, perfil, departamento):
-    """UC07: o administrador cria contas e atribui perfis."""
+def _validar_conta(nome, email, perfil, id_utilizador=None):
     if not nome.strip() or not email.strip():
         raise ErroRegra("Preencha o nome e o email.")
     if "@" not in email:
         raise ErroRegra("O email não é válido.")
     if perfil not in PERFIS:
         raise ErroRegra("Escolha um perfil.")
-    if _executar("SELECT 1 FROM utilizador WHERE lower(email) = lower(?)", (email.strip(),)):
+    repetido = _executar(
+        "SELECT 1 FROM utilizador WHERE lower(email) = lower(?) AND id_utilizador != ?",
+        (email.strip(), id_utilizador or 0),
+    )
+    if repetido:
         raise ErroRegra("Já existe uma conta com esse email.")
+
+
+def criar_conta(nome, email, perfil, departamento, palavra_passe):
+    """UC07: o administrador cria a conta e dá a palavra-passe inicial. Devolve o username (U00X)."""
+    _validar_conta(nome, email, perfil)
+    if len(palavra_passe) < 4:
+        raise ErroRegra("A palavra-passe tem de ter pelo menos 4 caracteres.")
+    with ligar() as con:
+        cursor = con.execute(
+            "INSERT INTO utilizador (nome, email, perfil, departamento, palavra_passe) VALUES (?, ?, ?, ?, ?)",
+            (nome.strip(), email.strip(), perfil, departamento, generate_password_hash(palavra_passe)),
+        )
+        return username(cursor.lastrowid)
+
+
+def editar_conta(id_utilizador, nome, email, perfil, departamento, ativo, palavra_passe=""):
+    """UC07: editar dados, perfil, desativar a conta ou definir uma nova palavra-passe."""
+    _validar_conta(nome, email, perfil, id_utilizador)
+    if palavra_passe and len(palavra_passe) < 4:
+        raise ErroRegra("A palavra-passe tem de ter pelo menos 4 caracteres.")
     with ligar() as con:
         con.execute(
-            "INSERT INTO utilizador (nome, email, perfil, departamento) VALUES (?, ?, ?, ?)",
-            (nome.strip(), email.strip(), perfil, departamento),
+            "UPDATE utilizador SET nome = ?, email = ?, perfil = ?, departamento = ?, ativo = ? WHERE id_utilizador = ?",
+            (nome.strip(), email.strip(), perfil, departamento, 1 if ativo else 0, id_utilizador),
         )
+        if palavra_passe:
+            con.execute(
+                "UPDATE utilizador SET palavra_passe = ? WHERE id_utilizador = ?",
+                (generate_password_hash(palavra_passe), id_utilizador),
+            )
+
+
+# ---------------------------------------------------------------------
+# 7. Entrar (UC08)
+# ---------------------------------------------------------------------
+def autenticar(texto_username, palavra_passe):
+    """Recebe 'U001' e a palavra-passe. Devolve o utilizador ou lança ErroRegra."""
+    numero = texto_username.strip().upper().lstrip("U")
+    conta = utilizador(int(numero)) if numero.isdigit() else None
+    if not conta or not check_password_hash(conta["palavra_passe"], palavra_passe):
+        raise ErroRegra("Utilizador ou palavra-passe errados.")
+    if not conta["ativo"]:
+        raise ErroRegra("Esta conta está desativada. Fale com o administrador.")
+    return conta

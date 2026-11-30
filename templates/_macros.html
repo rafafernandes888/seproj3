@@ -1,0 +1,67 @@
+{# Peças pequenas reutilizadas em vários ecrãs #}
+
+{% macro badge(texto) -%}
+  <span class="badge badge-{{ texto.split()[0] }}">{{ texto }}</span>
+{%- endmacro %}
+
+
+{# Botões do responsável para um incidente + as janelas (dialog) que eles abrem.
+   Usado no dashboard (uma linha) e no detalhe do incidente. #}
+{% macro acoes_responsavel(inc, tecnicos) -%}
+  {% set n = inc.id_incidente %}
+
+  {# ----- Atribuir / Reatribuir (UC03) ----- #}
+  {% if inc.estado != 'Resolvido' %}
+    <button class="btn btn-peq {{ 'btn-pri' if not inc.id_tecnico }}" onclick="abrir('atribuir-{{ n }}')">
+      {{ 'Reatribuir' if inc.id_tecnico else 'Atribuir' }}</button>
+    <dialog id="atribuir-{{ n }}">
+      <form method="post" action="{{ url_for('atribuir', id_incidente=n) }}">
+        <h2>{{ 'Reatribuir' if inc.id_tecnico else 'Atribuir' }} · {{ L.codigo(n) }}</h2>
+        <p class="mini">{{ inc.titulo }}</p>
+        <div class="campos campo">
+          <div><label>Técnico atual</label><input value="{{ inc.tecnico or 'por atribuir' }}" readonly tabindex="-1"></div>
+          <div>
+            <label>Novo técnico *</label>
+            <select name="id_tecnico" required>
+              {% for t in tecnicos if t.id_utilizador != inc.id_tecnico %}
+                <option value="{{ t.id_utilizador }}">{{ t.nome }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="campo">
+          <label>Prioridade <em>(sugerida pelo colaborador: {{ inc.prioridade }})</em></label>
+          <select name="prioridade">
+            {% for p in L.PRIORIDADES %}<option {{ 'selected' if p == inc.prioridade }}>{{ p }}</option>{% endfor %}
+          </select>
+        </div>
+        {% if inc.id_tecnico %}<p class="nota">As intervenções de {{ inc.tecnico }} ficam no histórico.</p>{% endif %}
+        <div class="botoes">
+          <button class="btn btn-pri">Confirmar</button>
+          <button class="btn" type="button" onclick="fechar(this)">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
+
+  {# ----- Agendar recolha / entrega (UC05) ----- #}
+  {% set tipo = 'Recolha' if L.pode_agendar_recolha(inc) else ('Entrega' if L.pode_agendar_entrega(inc) else None) %}
+  {% if tipo %}
+    {% set reagendar = tipo == 'Recolha' and L.agendamentos(n) %}
+    <button class="btn btn-peq" onclick="abrir('agendar-{{ n }}')">
+      {{ 'Reagendar recolha' if reagendar else 'Agendar ' ~ tipo.lower() }}</button>
+    <dialog id="agendar-{{ n }}">
+      <form method="post" action="{{ url_for('agendar', id_incidente=n) }}">
+        <h2>Agendar {{ tipo.lower() }} · {{ L.codigo(n) }}</h2>
+        <p class="mini">{{ inc.titulo }} · {{ inc.colaborador }} ({{ inc.departamento }})</p>
+        <input type="hidden" name="tipo" value="{{ tipo }}">
+        <div class="campo"><label>Data e hora *</label><input type="datetime-local" name="data_hora" required></div>
+        {% if reagendar %}<p class="nota">A recolha anterior não foi realizada.</p>{% endif %}
+        <div class="botoes">
+          <button class="btn btn-pri">Agendar</button>
+          <button class="btn" type="button" onclick="fechar(this)">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
+{%- endmacro %}

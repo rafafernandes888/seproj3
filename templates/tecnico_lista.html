@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Os meus incidentes</h1>
+    <p class="sub">Incidentes atribuídos a si pelo responsável da equipa.</p>
+  </div>
+  <a class="btn btn-peq" style="margin-bottom:20px" href="{{ url_for('lista_incidentes', todos=0 if todos else 1) }}">
+    {{ 'Esconder resolvidos' if todos else 'Mostrar também os resolvidos' }}</a>
+</div>
+
+<table class="tabela">
+  <thead>
+    <tr><th>ID</th><th>Título</th><th>Colaborador</th><th>Prioridade</th><th>Estado</th><th>Recolha</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for inc in incidentes %}
+    <tr>
+      <td><b>{{ L.codigo(inc.id_incidente) }}</b></td>
+      <td>{{ inc.titulo }}<br><span class="mini">{{ inc.categoria }} · {{ L.data_curta(inc.data_hora_registo) }}</span></td>
+      <td>{{ inc.colaborador }}<br><span class="mini">{{ inc.departamento }}</span></td>
+      <td>{{ badge(inc.prioridade) }}</td>
+      <td>{{ badge(inc.estado) }}</td>
+      <td>{{ 'Sim' if inc.necessita_recolha else '—' }}</td>
+      <td class="acoes"><a class="btn btn-peq btn-pri" href="{{ url_for('detalhe', id_incidente=inc.id_incidente) }}">Abrir</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="vazio">Não tem incidentes por tratar.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

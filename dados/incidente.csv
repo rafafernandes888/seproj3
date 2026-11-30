@@ -1,6 +1,0 @@
-id_incidente,id_colaborador,id_tecnico,titulo,descricao,categoria,departamento,prioridade,estado,data_hora_registo,necessita_recolha,solucao
-1,1,4,O portátil não liga,O portátil não liga desde esta manhã. A luz de carregamento não acende.,Hardware,Financeiro,Alta,Em curso,2026-11-19 09:40,1,
-2,2,,Sem acesso à VPN,Não consigo ligar à VPN a partir de casa. Dá erro de credenciais.,Acessos,Comercial,Média,Aberto,2026-11-24 08:55,0,
-3,1,5,Impressora encrava,A impressora do piso 2 encrava sempre que imprimo mais de duas folhas.,Hardware,Financeiro,Baixa,Em curso,2026-11-20 14:10,0,
-4,2,5,Outlook não sincroniza,O Outlook deixou de receber emails desde ontem.,Software,Comercial,Média,Resolvido,2026-11-18 11:20,0,Perfil do Outlook recriado; a sincronização voltou a funcionar.
-5,2,4,Monitor sem imagem,O monitor liga mas não mostra imagem.,Hardware,Comercial,Média,Resolvido,2026-11-17 10:05,1,Cabo de vídeo danificado substituído. Monitor testado na oficina.

@@ -1,0 +1,7 @@
+id_utilizador,nome,email,perfil,departamento,palavra_passe
+1,Carla Matos,carla.matos@empresa.pt,Administrador,TI,1234
+2,Ana Silva,ana.silva@empresa.pt,Colaborador,Financeiro,1234
+3,Pedro Santos,pedro.santos@empresa.pt,Colaborador,Comercial,1234
+4,Rui Costa,rui.costa@empresa.pt,Responsável,TI,1234
+5,Marta Pereira,marta.pereira@empresa.pt,Técnico,TI,1234
+6,Roberto Pereira,roberto.pereira@empresa.pt,Técnico,TI,1234

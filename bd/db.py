@@ -1,17 +1,20 @@
 """
-BASE DE DADOS
-- ligar(): abre a ligação ao ficheiro bd/helpdesk.db (usar sempre com "with ligar() as con:")
-- preparar_bd(): na primeira vez cria as tabelas (schema.sql) e carrega os dados de teste (pasta dados/)
+BASE DE DADOS (SQLite — um único ficheiro: bd/helpdesk.db)
+- ligar():        abre a ligação (usar sempre com "with ligar() as con:")
+- preparar_bd():  na primeira vez cria as tabelas e a conta do administrador (U001 / admin)
+- repor(demo):    apaga tudo; com demo=True carrega os dados de demonstração (pasta dados/demo)
 """
 import csv
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
+from werkzeug.security import generate_password_hash
+
 PASTA = Path(__file__).resolve().parent.parent
 FICHEIRO_BD = PASTA / "bd" / "helpdesk.db"
 SCHEMA = PASTA / "bd" / "schema.sql"
-DADOS = PASTA / "dados"
+DEMO = PASTA / "dados" / "demo"
 
 # A ordem importa: primeiro as tabelas que as outras referenciam
 TABELAS = ["utilizador", "incidente", "intervencao", "agendamento", "material"]
@@ -33,24 +36,36 @@ def ligar():
         con.close()
 
 
-def preparar_bd(repor=False):
-    """Cria as tabelas se ainda não existirem. Com repor=True apaga tudo e volta aos dados de teste."""
+def preparar_bd():
+    """Se a BD ainda não existe, cria-a vazia (só com o administrador)."""
     with ligar() as con:
-        ja_existe = con.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'incidente'"
-        ).fetchone()
-        if ja_existe and not repor:
-            return
+        existe = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='utilizador'").fetchone()
+    if not existe:
+        repor(demo=False)
+
+
+def repor(demo=False):
+    with ligar() as con:
         con.execute("PRAGMA foreign_keys = OFF")
         for tabela in reversed(TABELAS):
             con.execute(f"DROP TABLE IF EXISTS {tabela}")
         con.executescript(SCHEMA.read_text(encoding="utf-8"))
+
+        if not demo:
+            con.execute(
+                "INSERT INTO utilizador (nome, email, perfil, departamento, palavra_passe) VALUES (?, ?, ?, ?, ?)",
+                ("Administrador", "admin@empresa.pt", "Administrador", "TI", generate_password_hash("admin")),
+            )
+            return
+
         for tabela in TABELAS:
-            with open(DADOS / f"{tabela}.csv", encoding="utf-8") as f:
+            with open(DEMO / f"{tabela}.csv", encoding="utf-8") as f:
                 linhas = list(csv.DictReader(f))
             if not linhas:
                 continue
+            if tabela == "utilizador":   # no CSV a palavra-passe está em texto; na BD fica cifrada
+                for linha in linhas:
+                    linha["palavra_passe"] = generate_password_hash(linha["palavra_passe"])
             colunas = list(linhas[0].keys())
             sql = f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES ({', '.join('?' * len(colunas))})"
-            # células vazias no CSV passam a NULL na BD
             con.executemany(sql, [[valor or None for valor in linha.values()] for linha in linhas])

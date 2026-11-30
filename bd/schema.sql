@@ -4,12 +4,15 @@
 -- =====================================================================
 
 -- Quem usa o sistema. O perfil diz o que cada um pode fazer.
+-- O username é o próprio id com formato U001, U002… (não precisa de coluna própria).
 CREATE TABLE utilizador (
     id_utilizador INTEGER PRIMARY KEY AUTOINCREMENT,
     nome          TEXT NOT NULL,
     email         TEXT NOT NULL UNIQUE,
     perfil        TEXT NOT NULL CHECK (perfil IN ('Colaborador', 'Técnico', 'Responsável', 'Administrador')),
-    departamento  TEXT
+    departamento  TEXT,
+    palavra_passe TEXT NOT NULL,            -- guardada cifrada (hash), nunca em texto
+    ativo         INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
 );
 
 -- O centro de tudo: o problema registado pelo colaborador.

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HelpDesk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+  {# Barra de topo: só aparece com sessão iniciada #}
+  {% if eu %}
+  <header class="topo">
+    <a class="logo" href="{{ url_for('inicio') }}">HelpDesk</a>
+    <nav>
+      {% if eu.perfil == 'Administrador' %}
+        <a href="{{ url_for('contas') }}" class="{{ 'ativo' if request.endpoint == 'contas' }}">Contas</a>
+      {% else %}
+        <a href="{{ url_for('lista_incidentes') }}" class="{{ 'ativo' if request.endpoint == 'lista_incidentes' }}">
+          {{ 'Incidentes' if eu.perfil == 'Responsável' else 'Os meus incidentes' }}</a>
+      {% endif %}
+      {% if eu.perfil == 'Colaborador' %}
+        <a href="{{ url_for('novo_incidente') }}" class="{{ 'ativo' if request.endpoint == 'novo_incidente' }}">Novo incidente</a>
+      {% endif %}
+    </nav>
+    <div class="quem">{{ eu.nome }} · {{ eu.perfil }}<span class="mini">{{ L.username(eu.id_utilizador) }}</span></div>
+    <a class="btn btn-claro" href="{{ url_for('sair') }}">Sair</a>
+  </header>
+  {% endif %}
+
+  <main class="pagina">
+    {# Mensagens de sucesso / erro (RNF02) #}
+    {% for categoria, mensagem in get_flashed_messages(with_categories=true) %}
+      <div class="aviso aviso-{{ categoria }}">{{ '✓' if categoria == 'sucesso' else '⚠' }} {{ mensagem }}</div>
+    {% endfor %}
+    {% block conteudo %}{% endblock %}
+  </main>
+
+  <script>
+    // Único JavaScript da app: abrir e fechar as janelas (<dialog>) de Atribuir e Agendar
+    function abrir(id) { document.getElementById(id).showModal(); }
+    function fechar(botao) { botao.closest('dialog').close(); }
+  </script>
+</body>
+</html>

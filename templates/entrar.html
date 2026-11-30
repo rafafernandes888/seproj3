@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="entrada">
+  <span class="logo-grande">HelpDesk</span>
+  <p class="sub" style="text-align:center">Registo e acompanhamento de incidentes de TI</p>
+  <form method="post" class="cartao">
+    <div class="campo">
+      <label for="username">Utilizador</label>
+      <input id="username" name="username" placeholder="Ex.: U001" required autofocus>
+    </div>
+    <div class="campo">
+      <label for="palavra_passe">Palavra-passe</label>
+      <input id="palavra_passe" name="palavra_passe" type="password" required>
+    </div>
+    <button class="btn btn-pri">Entrar</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, acoes_responsavel %}
+{% block conteudo %}
+<h1>{{ saudacao }}, {{ eu.nome.split()[0] }}</h1>
+<p class="sub">Resumo da equipa · {{ hoje }}</p>
+
+{# ----- Contadores ----- #}
+<div class="contadores">
+  {% for texto, numero in contadores.items() %}
+    <div class="contador"><b>{{ numero }}</b><span>{{ texto }}</span></div>
+  {% endfor %}
+</div>
+
+{# ----- Filtros (submetem sozinhos quando se muda a escolha) ----- #}
+<form class="cabecalho filtros" method="get">
+  <h2 style="margin:0">Incidentes</h2>
+  <div class="campos" style="min-width:460px">
+    <div>
+      <label>Estado</label>
+      <select name="estado" onchange="this.form.submit()">
+        <option value="">Todos</option>
+        {% for e in L.ESTADOS %}<option {{ 'selected' if filtro_estado == e }}>{{ e }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Técnico</label>
+      <select name="tecnico" onchange="this.form.submit()">
+        <option value="">Todos</option>
+        <option value="0" {{ 'selected' if filtro_tecnico == '0' }}>Por atribuir</option>
+        {% for t in tecnicos %}
+          <option value="{{ t.id_utilizador }}" {{ 'selected' if filtro_tecnico == t.id_utilizador|string }}>{{ t.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</form>
+
+<table class="tabela">
+  <thead>
+    <tr><th>ID</th><th>Título</th><th>Colaborador</th><th>Prioridade</th><th>Estado</th><th>Técnico</th><th class="acoes">Ações</th></tr>
+  </thead>
+  <tbody>
+    {% for inc in incidentes %}
+    <tr>
+      <td><b>{{ L.codigo(inc.id_incidente) }}</b></td>
+      <td>{{ inc.titulo }}<br><span class="mini">{{ inc.categoria }} · {{ L.data_curta(inc.data_hora_registo) }}</span></td>
+      <td>{{ inc.colaborador }}</td>
+      <td>{{ badge(inc.prioridade) }}</td>
+      <td>{{ badge(inc.estado) }}</td>
+      <td>{{ inc.tecnico or '—' }}</td>
+      <td class="acoes">
+        {{ acoes_responsavel(inc, tecnicos) }}
+        <a class="btn btn-peq" href="{{ url_for('detalhe', id_incidente=inc.id_incidente) }}">Ver</a>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="vazio">Não há incidentes{{ ' com estes filtros' if filtro_estado or filtro_tecnico }}.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, acoes_responsavel %}
+{% block conteudo %}
+{# Ecrã 3 · Detalhe do incidente — igual para todos; o técnico atribuído e o responsável têm ações extra #}
+{% set e_tecnico = eu.perfil == 'Técnico' and inc.id_tecnico == eu.id_utilizador %}
+
+<a href="{{ url_for('lista_incidentes') }}" class="mini">← Voltar</a>
+<div class="cabecalho">
+  <div>
+    <h1>{{ L.codigo(inc.id_incidente) }} · {{ inc.titulo }} {{ badge(inc.estado) }}</h1>
+    <p class="sub">
+      {{ inc.colaborador }} · {{ inc.departamento }} · {{ inc.categoria }} · prioridade {{ badge(inc.prioridade) }}
+      · registado a {{ L.data_curta(inc.data_hora_registo) }} · técnico: {{ inc.tecnico or 'por atribuir' }}
+    </p>
+  </div>
+  {% if eu.perfil == 'Responsável' %}
+    <div style="margin-bottom:20px">{{ acoes_responsavel(inc, tecnicos) }}</div>
+  {% endif %}
+</div>
+
+<div class="cartao"><b>Descrição</b><br>{{ inc.descricao }}</div>
+
+{# ---------- Formulário do técnico (UC04 · UC09 · UC10) ---------- #}
+{% if e_tecnico and inc.estado != 'Resolvido' %}
+<form method="post" action="{{ url_for('intervencao', id_incidente=inc.id_incidente) }}" class="cartao">
+  <h2>Registar intervenção</h2>
+  <div class="campo">
+    <label for="descricao">O que foi feito? *</label>
+    <textarea id="descricao" name="descricao" placeholder="Ex.: Substituição da bateria." required></textarea>
+  </div>
+  <div class="campos campo">
+    <div>
+      <label for="estado_novo">Novo estado</label>
+      <select id="estado_novo" name="estado_novo">
+        <option value="">(manter {{ inc.estado }})</option>
+        <option>Em curso</option>
+        <option>Resolvido</option>
+      </select>
+    </div>
+    <div style="grid-column: span 2">
+      <label for="solucao">Solução <em>(obrigatória para Resolvido)</em></label>
+      <input id="solucao" name="solucao">
+    </div>
+  </div>
+  <div class="campos campo">
+    <div style="grid-column: span 2">
+      <label for="material">Material usado <em>(opcional)</em></label>
+      <input id="material" name="material" placeholder="Ex.: Bateria">
+    </div>
+    <div><label for="quantidade">Quantidade</label><input id="quantidade" name="quantidade" type="number" min="1" value="1"></div>
+  </div>
+  {% if inc.necessita_recolha %}
+    <p class="mini">✓ Já indicou que é necessária a recolha do equipamento.</p>
+  {% else %}
+    <label class="check"><input type="checkbox" name="necessita_recolha"> Necessita recolha do equipamento</label>
+  {% endif %}
+  <div class="botoes"><button class="btn btn-pri">Registar intervenção</button></div>
+  {% if inc.estado == 'Aberto' %}<p class="mini">A primeira intervenção passa o incidente a «Em curso».</p>{% endif %}
+</form>
+{% endif %}
+
+<div class="grelha">
+  {# ---------- Histórico ---------- #}
+  <section class="cartao">
+    <h2>Histórico</h2>
+    <ul class="linha-tempo">
+      {% for h in historico|reverse %}
+      <li>
+        <div><b>{{ L.data_curta(h.data_hora) }}</b><span class="mini">{{ h.autor }}</span></div>
+        <div>{{ h.descricao }} {% if h.estado_novo %}→ {{ badge(h.estado_novo) }}{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <div>
+    {# ---------- Recolhas e entregas (UC06: o técnico regista o resultado) ---------- #}
+    <section class="cartao">
+      <h2>Recolhas e entregas</h2>
+      <p class="mini">Necessita recolha do equipamento: <b>{{ 'Sim' if inc.necessita_recolha else 'Não' }}</b></p>
+      <ul class="linha-tempo">
+        {% for ag in agendamentos %}
+        <li>
+          <div><b>{{ ag.tipo }}</b><span class="mini">{{ L.data_curta(ag.data_hora_prevista) }}</span></div>
+          <div>
+            {{ badge(ag.estado) }}
+            {% if ag.estado == 'Agendado' and e_tecnico %}
+              <form method="post" action="{{ url_for('resultado', id_agendamento=ag.id_agendamento) }}" class="botoes" style="margin-top:8px">
+                <button class="btn btn-peq btn-pri" name="realizado" value="1">Realizado</button>
+                <button class="btn btn-peq" name="realizado" value="0">Não realizado</button>
+              </form>
+            {% endif %}
+          </div>
+        </li>
+        {% else %}
+        <li><span class="mini">Nada agendado.</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {# ---------- Material e solução ---------- #}
+    {% if materiais or inc.solucao %}
+    <section class="cartao">
+      {% if materiais %}
+        <h2>Material usado</h2>
+        <ul>{% for m in materiais %}<li>{{ m.nome }} · {{ m.quantidade }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if inc.solucao %}
+        <h2>Solução</h2>
+        <p>{{ inc.solucao }}</p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

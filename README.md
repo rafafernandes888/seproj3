@@ -1,59 +1,59 @@
 # HelpDesk — Grupo 3
 
 Sistema de registo e acompanhamento de incidentes de TI. Continuação do trabalho do CVDA (PL01–PL06).
-Feito em **Python + Streamlit** (ecrãs) **+ SQLite** (base de dados).
+
+| Camada | Tecnologia | Onde |
+|---|---|---|
+| Frontend (o que se vê) | HTML + CSS (templates Jinja) | `templates/`, `static/estilo.css` |
+| Backend (rotas e sessão) | Python + Flask | `app.py` |
+| Lógica (regras de negócio) | Python | `logica.py` |
+| Dados | SQLite (um ficheiro) | `bd/schema.sql`, `bd/db.py` |
 
 ## Como abrir
-1. Ter o Python instalado e, uma única vez: `python -m pip install streamlit`
-2. Duplo clique em **`iniciar.bat`** → a app abre no browser.
-3. Escolher com quem se entra (Ana, Rui, Marta…) e clicar **Entrar**.
+- **No VS Code:** abrir o `app.py` e carregar no ▶ (canto superior direito). O browser abre sozinho.
+- **Sem VS Code:** duplo clique em `iniciar.bat` (na 1.ª vez instala o Flask).
+- **Parar:** Ctrl+C no terminal, ou fechar a janela preta.
+- **Ao mudar código:** gravar (Ctrl+S) e carregar F5 no browser. O servidor recarrega sozinho.
+- **Começar do zero:** em Contas → «Começar do zero», ou duplo clique em `comecar_do_zero.bat` com a app parada.
 
-Para mudar alguma coisa: abrir o ficheiro no VS Code, mudar e gravar (Ctrl+S). A página atualiza sozinha.
-No ecrã de entrada, **Repor dados de teste** volta tudo ao início.
+**Testar vários perfis ao mesmo tempo:** a sessão é partilhada por todos os separadores do mesmo browser (se entrar como outra pessoa num separador, os outros também mudam). Para ter duas pessoas abertas, usar uma janela **InPrivate** (Ctrl+Shift+N) ou outro browser.
 
-## O fluxo (a história da Ana)
-| # | Quem | O que faz | Onde |
-|---|---|---|---|
-| 1 | **Ana** (Colaborador) | Regista «O portátil não liga» → fica **Aberto** | Ecrã 1 · Novo incidente |
-| 2 | **Rui** (Responsável) | Atribui o incidente à Marta | Ecrã 2 · Dashboard |
-| 3 | **Marta** (Técnico) | Regista intervenções → passa a **Em curso**; indica que precisa de recolha | Ecrã 3 · Detalhe |
-| 4 | **Rui** | Agenda a recolha | Ecrã 2 |
-| 5 | **Marta** | Recolha **Não realizada** (a Ana não estava) → o Rui **reagenda** | Ecrã 3 / Ecrã 2 |
-| 6 | **Rui** | A Marta falta → **reatribui** ao Roberto (o histórico fica) | Ecrã 2 |
-| 7 | **Roberto** (Técnico) | Tenta resolver sem solução → **bloqueado**. Escreve a solução e o material → **Resolvido** | Ecrã 3 |
-| 8 | **Rui** | Agenda a entrega do equipamento | Ecrã 2 |
-| 9 | **Ana** | Vê tudo: estado, histórico, recolhas, entrega e solução | Os meus incidentes |
+**Primeira entrada:** utilizador **`U001`**, palavra-passe **`admin`** (o administrador).
+O administrador cria as outras contas (U002, U003…) em **Contas**.
 
-Os dados de teste já trazem incidentes em todos os estados para mostrar cada passo.
+**Dados de demonstração:** em Contas → «Carregar dados de demonstração». Todas as palavras-passe são `1234`:
+U001 Carla (Administrador) · U002 Ana, U003 Pedro (Colaborador) · U004 Rui (Responsável) · U005 Marta, U006 Roberto (Técnico).
+«Começar do zero» volta a deixar só o administrador.
 
-## Como o código está organizado (3 camadas, como na PL05)
-```
-app.py              → início: escolhe o ecrã conforme o perfil de quem entrou
-ecras/              → APRESENTAÇÃO: o que se vê
-   entrar.py           ecrã de entrada
-   colaborador.py      os meus incidentes + Ecrã 1 (novo incidente)
-   responsavel.py      Ecrã 2 (dashboard, atribuir, agendar)
-   tecnico.py          os meus incidentes do técnico
-   detalhe.py          Ecrã 3 (detalhe, intervenção, resultado da recolha)
-   administrador.py    gerir contas
-   estilo.py           cores, barra de topo, peças comuns
-logica.py           → LÓGICA: todas as regras de negócio (RNG01–RNG06)
-bd/                 → DADOS
-   schema.sql          as 5 tabelas
-   db.py               ligar à BD e carregar os dados de teste
-dados/*.csv         → dados de teste (podem ser editados no Excel)
-```
-**Regra de ouro:** os ecrãs nunca escrevem na base de dados — chamam funções do `logica.py`.
-Se uma regra falha, a função devolve uma mensagem de erro e nada é gravado.
+## Como funciona um pedido
+1. O browser pede uma página (ex.: `/incidentes/novo`).
+2. `app.py` tem a **rota** correspondente: verifica quem está ligado e se o perfil pode lá entrar.
+3. Se for um formulário, chama uma função do `logica.py` (ex.: `registar_incidente`). Se uma regra falhar, volta uma mensagem de erro e nada é gravado.
+4. A rota mostra o **template** HTML com os dados.
 
 ## Onde mudar o quê
 | Quero… | Ficheiro |
 |---|---|
-| mudar um texto, botão ou campo de um ecrã | `ecras/<perfil>.py` |
-| mudar cores ou aspeto | `ecras/estilo.py` |
-| mudar uma regra (ex.: o que bloqueia) | `logica.py` |
-| acrescentar uma categoria, departamento ou prioridade | listas no topo de `logica.py` (+ `bd/schema.sql`) |
-| mudar os dados de teste | `dados/*.csv` → depois «Repor dados de teste» |
+| mudar textos, campos ou botões de um ecrã | `templates/<ecrã>.html` |
+| mudar cores e aspeto | `static/estilo.css` (cores no topo, em `:root`) |
+| mudar uma regra | `logica.py` |
+| mudar quem pode ver o quê | `app.py` (`@requer(...)` em cada rota) |
+| acrescentar categoria, departamento ou prioridade | listas no topo de `logica.py` (+ `bd/schema.sql`) |
+| mudar os dados de demonstração | `dados/demo/*.csv` |
 
-## Outras pastas
-`docs/` decisões, modelo de dados, instruções, registo de IA · `gestao/` backlog e diário · `testes/` casos de teste · `apresentacao/` slides.
+## Estado
+- ✅ Entrar/sair, gerir contas, dados de demonstração
+- ✅ Colaborador: registar incidente, os meus incidentes, detalhe com histórico
+- ✅ Responsável: dashboard com contadores e filtros, atribuir/reatribuir (e ajustar prioridade), agendar/reagendar recolha, agendar entrega
+- ✅ Técnico: os meus incidentes, registar intervenção, resolver com solução, material, indicar recolha, resultado da recolha/entrega
+
+## Testar o fluxo completo (do zero)
+1. **U001 / admin** → Contas: criar um Colaborador, um Responsável e dois Técnicos.
+2. **Colaborador** → Novo incidente.
+3. **Responsável** → Atribuir (pode ajustar a prioridade).
+4. **Técnico** → Abrir → Registar intervenção (passa a «Em curso») e marcar «Necessita recolha».
+5. **Responsável** → Agendar recolha. **Técnico** → «Não realizado». **Responsável** → Reagendar. **Técnico** → «Realizado».
+6. **Responsável** → Reatribuir ao outro técnico (o histórico fica).
+7. **Técnico 2** → tentar «Resolvido» sem solução (bloqueado) → com solução e material → Resolvido.
+8. **Responsável** → Agendar entrega. **Técnico 2** → «Realizado».
+9. **Colaborador** → Ver: estado, histórico completo, recolhas, entrega, material e solução.
