@@ -127,6 +127,12 @@ def _ultimo(id_incidente, tipo):
     return lista[-1] if lista else None
 
 
+def agendamento_pendente(id_incidente):
+    """A recolha ou entrega que ainda está «Agendado» (o técnico tem de registar o resultado), ou None."""
+    pendentes = [a for a in agendamentos(id_incidente) if a["estado"] == "Agendado"]
+    return pendentes[-1] if pendentes else None
+
+
 def pode_agendar_recolha(inc):
     """RNG06: só se o técnico indicou a necessidade. Pode reagendar se a última recolha não foi realizada."""
     if not inc["necessita_recolha"] or inc["estado"] == "Resolvido":
@@ -222,6 +228,12 @@ def agendar(id_incidente, id_responsavel, tipo, data_hora):
         raise ErroRegra("A entrega só se agenda depois de o incidente estar resolvido e o equipamento recolhido.")
     if not data_hora:
         raise ErroRegra("Indique a data e a hora.")
+    try:
+        quando = datetime.strptime(data_hora, "%Y-%m-%d %H:%M")
+    except ValueError:
+        raise ErroRegra("A data e a hora não são válidas.")
+    if quando < datetime.now():
+        raise ErroRegra("Não é possível agendar para uma data e hora que já passaram.")
     with ligar() as con:
         con.execute(
             """INSERT INTO agendamento (id_incidente, id_responsavel, tipo, data_hora_prevista, estado)
@@ -318,11 +330,17 @@ def _validar_conta(nome, email, perfil, id_utilizador=None):
         raise ErroRegra("Já existe uma conta com esse email.")
 
 
-def criar_conta(nome, email, perfil, departamento, palavra_passe):
-    """UC07: o administrador cria a conta e dá a palavra-passe inicial. Devolve o username (U00X)."""
-    _validar_conta(nome, email, perfil)
+def _validar_palavra_passe(palavra_passe, confirmacao):
     if len(palavra_passe) < 4:
         raise ErroRegra("A palavra-passe tem de ter pelo menos 4 caracteres.")
+    if palavra_passe != confirmacao:
+        raise ErroRegra("As palavras-passe não coincidem.")
+
+
+def criar_conta(nome, email, perfil, departamento, palavra_passe, confirmacao):
+    """UC07: o administrador cria a conta e dá a palavra-passe inicial (escrita duas vezes). Devolve o username (U00X)."""
+    _validar_conta(nome, email, perfil)
+    _validar_palavra_passe(palavra_passe, confirmacao)
     with ligar() as con:
         cursor = con.execute(
             "INSERT INTO utilizador (nome, email, perfil, departamento, palavra_passe) VALUES (?, ?, ?, ?, ?)",
@@ -331,11 +349,11 @@ def criar_conta(nome, email, perfil, departamento, palavra_passe):
         return username(cursor.lastrowid)
 
 
-def editar_conta(id_utilizador, nome, email, perfil, departamento, ativo, palavra_passe=""):
+def editar_conta(id_utilizador, nome, email, perfil, departamento, ativo, palavra_passe="", confirmacao=""):
     """UC07: editar dados, perfil, desativar a conta ou definir uma nova palavra-passe."""
     _validar_conta(nome, email, perfil, id_utilizador)
-    if palavra_passe and len(palavra_passe) < 4:
-        raise ErroRegra("A palavra-passe tem de ter pelo menos 4 caracteres.")
+    if palavra_passe or confirmacao:
+        _validar_palavra_passe(palavra_passe, confirmacao)
     with ligar() as con:
         con.execute(
             "UPDATE utilizador SET nome = ?, email = ?, perfil = ?, departamento = ?, ativo = ? WHERE id_utilizador = ?",

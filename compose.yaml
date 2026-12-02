@@ -1,0 +1,58 @@
+# HelpDesk — Grupo 3 · Arranque com Docker
+#   docker compose up --build      → arranca tudo
+#   docker compose down            → pára (os dados ficam guardados)
+#   docker compose down -v         → pára e APAGA a base de dados (começar do zero)
+#
+#   Site:      http://localhost:5000   (U001 / admin)
+#   Adminer:   http://localhost:8080   (ver as tabelas no browser)
+#   MySQL:     localhost:3307          (para o MySQL Workbench, se quiserem)
+
+services:
+
+  # Base de dados MySQL
+  bd:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: helpdesk
+      MYSQL_USER: helpdesk
+      MYSQL_PASSWORD: helpdesk
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"            # 3307 do lado do PC, para não chocar com um MySQL instalado
+    volumes:
+      - dados_mysql:/var/lib/mysql
+    healthcheck:               # a app só arranca quando o MySQL responde
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      retries: 20
+
+  # A aplicação: backend (Flask) + frontend (páginas HTML que o Flask devolve)
+  app:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      MYSQL_HOST: bd
+      MYSQL_USER: helpdesk
+      MYSQL_PASSWORD: helpdesk
+      MYSQL_DATABASE: helpdesk
+      HOST: 0.0.0.0
+      ABRIR_BROWSER: "0"
+    volumes:
+      - .:/app                 # o código do PC fica dentro do contentor: ao gravar, a app recarrega
+    depends_on:
+      bd:
+        condition: service_healthy
+
+  # Adminer: página para ver e editar as tabelas do MySQL
+  # Entrar com: Sistema MySQL · Servidor bd · Utilizador helpdesk · Palavra-passe helpdesk · Base de dados helpdesk
+  adminer:
+    image: adminer
+    ports:
+      - "8080:8080"
+    depends_on:
+      - bd
+
+volumes:
+  dados_mysql:

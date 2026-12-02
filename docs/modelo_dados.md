@@ -1,26 +1,73 @@
 # Modelo de dados
 
-Versão simplificada da PL04 (9 entidades → 5 tabelas). Esquema completo em `bd/schema.sql`.
+Versão simplificada da PL04 (9 entidades → 5 tabelas). Em SQL: `bd/schema.sql`.
+O diagrama abaixo é texto (Mermaid): para mudar uma tabela ou ligação, edita-se aqui e o desenho atualiza.
 
-| Tabela | Campos |
-|---|---|
-| **UTILIZADOR** | id_utilizador (PK), nome, email, perfil [Colaborador / Técnico / Responsável / Administrador], departamento |
-| **INCIDENTE** | id_incidente (PK), id_colaborador (FK), id_tecnico (FK, vazio até ser atribuído), titulo, descricao, categoria, departamento, prioridade, estado [Aberto / Em curso / Resolvido], data_hora_registo, necessita_recolha [0/1], solucao |
-| **INTERVENCAO** (histórico) | id_intervencao (PK), id_incidente (FK), id_utilizador (FK), data_hora, descricao, estado_novo (só se mudou) |
-| **AGENDAMENTO** | id_agendamento (PK), id_incidente (FK), id_responsavel (FK), tipo [Recolha / Entrega], data_hora_prevista, estado [Agendado / Realizado / Não realizado], data_hora_realizacao |
-| **MATERIAL** | id_material (PK), id_incidente (FK), nome, quantidade |
+```mermaid
+erDiagram
+  UTILIZADOR ||--o{ INCIDENTE : "regista (colaborador)"
+  UTILIZADOR |o--o{ INCIDENTE : "trata (técnico)"
+  INCIDENTE ||--o{ INTERVENCAO : tem
+  UTILIZADOR ||--o{ INTERVENCAO : faz
+  INCIDENTE ||--o{ AGENDAMENTO : tem
+  UTILIZADOR ||--o{ AGENDAMENTO : "agenda (responsável)"
+  INCIDENTE ||--o{ MATERIAL : usa
 
-## Relações
-- UTILIZADOR (colaborador) **regista** INCIDENTE — 1:N
-- UTILIZADOR (técnico) **trata** INCIDENTE — 1:N (0..1 do lado do incidente; muda na reatribuição)
-- INCIDENTE **tem** INTERVENCAO — 1:N · UTILIZADOR **faz** INTERVENCAO — 1:N
-- INCIDENTE **tem** AGENDAMENTO — 1:N · UTILIZADOR (responsável) **agenda** AGENDAMENTO — 1:N
-- INCIDENTE **usa** MATERIAL — 1:N
+  UTILIZADOR {
+    int id_utilizador PK
+    text nome
+    text email
+    text perfil "Colaborador, Técnico, Responsável, Administrador"
+    text departamento
+    text palavra_passe "cifrada"
+    int ativo
+  }
+  INCIDENTE {
+    int id_incidente PK
+    int id_colaborador FK
+    int id_tecnico FK "vazio até ser atribuído"
+    text titulo
+    text descricao
+    text categoria
+    text departamento
+    text prioridade "Baixa, Média, Alta"
+    text estado "Aberto, Em curso, Resolvido"
+    text data_hora_registo
+    int necessita_recolha
+    text solucao
+  }
+  INTERVENCAO {
+    int id_intervencao PK
+    int id_incidente FK
+    int id_utilizador FK
+    text data_hora
+    text descricao
+    text estado_novo "só se mudou"
+  }
+  AGENDAMENTO {
+    int id_agendamento PK
+    int id_incidente FK
+    int id_responsavel FK
+    text tipo "Recolha, Entrega"
+    text data_hora_prevista
+    text estado "Agendado, Realizado, Não realizado"
+    text data_hora_realizacao
+  }
+  MATERIAL {
+    int id_material PK
+    int id_incidente FK
+    text nome
+    int quantidade
+  }
+```
+
+## Como ler
+- `||--o{` = **um para muitos**: um utilizador regista muitos incidentes; um incidente tem muitas intervenções, agendamentos e materiais.
+- `|o--o{` = o lado do incidente pode ficar **vazio**: o técnico só existe depois de atribuído.
+- **PK** = chave primária · **FK** = chave estrangeira (aponta para outra tabela).
 
 ## Diferenças para a PL04
-- COLABORADOR, TECNICO, RESPONSAVEL e ADMINISTRADOR → campo `perfil` em UTILIZADOR (D3).
-- INCIDENTE: + titulo, departamento, prioridade (D2).
-- INTERVENCAO: id próprio e regista todas as alterações, não só as do técnico (D5).
-- Deixou de existir a FK id_administrador em UTILIZADOR (quem criou a conta) — não é usada no fluxo.
-
-_Pôr aqui o diagrama atualizado (draw.io)._
+- COLABORADOR, TECNICO, RESPONSAVEL e ADMINISTRADOR → coluna `perfil` em UTILIZADOR (não têm dados próprios).
+- INCIDENTE: + `titulo`, `departamento`, `prioridade` (pedidos no enunciado).
+- INTERVENCAO: id próprio e guarda **todas** as alterações (registo, atribuição, agendamentos), não só as do técnico.
+- UTILIZADOR: + `palavra_passe` (cifrada) e `ativo`; saiu a FK `id_administrador` (não é usada no fluxo).

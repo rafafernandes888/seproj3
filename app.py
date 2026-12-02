@@ -30,10 +30,17 @@ app.jinja_env.globals["L"] = L
 # ---------------------------------------------------------------------
 # Sessão e permissões (RNF01: cada perfil só acede ao que pode)
 # ---------------------------------------------------------------------
+# Cada separador do browser tem a sua sessão (ver o script no topo de templates/base.html).
+# O browser envia o cookie "separador" com o id do separador; a sessão guarda quem entrou em cada um:
+#   session["contas"] = {"id-do-separador": id_utilizador, ...}
+# Assim dá para ter, por exemplo, o Rui e a Marta abertos ao mesmo tempo em separadores diferentes.
+def separador():
+    return request.cookies.get("separador", "")
+
+
 def utilizador_atual():
-    if "id_utilizador" in session:
-        return L.utilizador(session["id_utilizador"])
-    return None
+    id_utilizador = session.get("contas", {}).get(separador())
+    return L.utilizador(id_utilizador) if id_utilizador else None
 
 
 def requer(*perfis):
@@ -57,10 +64,14 @@ def requer(*perfis):
 # ---------------------------------------------------------------------
 @app.route("/entrar", methods=["GET", "POST"])
 def entrar():
+    if request.method == "GET" and utilizador_atual():   # este separador já tem sessão
+        return redirect(url_for("inicio"))
     if request.method == "POST":
         try:
             conta = L.autenticar(request.form["username"], request.form["palavra_passe"])
-            session["id_utilizador"] = conta["id_utilizador"]
+            contas = session.get("contas", {})
+            contas[separador()] = conta["id_utilizador"]
+            session["contas"] = contas
             return redirect(url_for("inicio"))
         except L.ErroRegra as erro:
             flash(str(erro), "erro")
@@ -69,7 +80,10 @@ def entrar():
 
 @app.route("/sair")
 def sair():
-    session.clear()
+    """Sai só neste separador; os outros continuam com a sua sessão."""
+    contas = session.get("contas", {})
+    contas.pop(separador(), None)
+    session["contas"] = contas
     return redirect(url_for("entrar"))
 
 
@@ -95,14 +109,18 @@ def lista_incidentes(eu):
     if eu["perfil"] == "Técnico":
         todos = request.args.get("todos") == "1"
         lista = L.incidentes(id_tecnico=eu["id_utilizador"])
-        if not todos:
-            lista = [i for i in lista if i["estado"] != "Resolvido"]
+        if not todos:   # esconde os resolvidos, exceto se ainda houver recolha/entrega por realizar
+            lista = [i for i in lista
+                     if i["estado"] != "Resolvido" or L.agendamento_pendente(i["id_incidente"])]
         return render_template("tecnico_lista.html", eu=eu, incidentes=lista, todos=todos)
 
     # Responsável: Ecrã 2 · Dashboard (UC02), com filtros por estado e técnico
     filtro_estado = request.args.get("estado", "")
     filtro_tecnico = request.args.get("tecnico", "")
+    filtro_departamento = request.args.get("departamento", "")
     lista = L.incidentes()
+    if filtro_departamento:
+        lista = [i for i in lista if i["departamento"] == filtro_departamento]
     if filtro_estado:
         lista = [i for i in lista if i["estado"] == filtro_estado]
     if filtro_tecnico == "0":
@@ -112,7 +130,7 @@ def lista_incidentes(eu):
     hora = datetime.now().hour
     return render_template(
         "dashboard.html", eu=eu, incidentes=lista, contadores=L.contadores(), tecnicos=L.utilizadores("Técnico"),
-        filtro_estado=filtro_estado, filtro_tecnico=filtro_tecnico, hoje=date.today().strftime("%d/%m/%Y"),
+        filtro_estado=filtro_estado, filtro_tecnico=filtro_tecnico, filtro_departamento=filtro_departamento, hoje=date.today().strftime("%d/%m/%Y"),
         saudacao="Bom dia" if hora < 13 else "Boa tarde" if hora < 20 else "Boa noite",
     )
 
@@ -220,7 +238,8 @@ def contas(eu):
     if request.method == "POST":
         f = request.form
         try:
-            novo = L.criar_conta(f["nome"], f["email"], f["perfil"], f["departamento"], f["palavra_passe"])
+            novo = L.criar_conta(f["nome"], f["email"], f["perfil"], f["departamento"], f["palavra_passe"],
+                                f.get("confirmacao", ""))
             flash(f"Conta criada. Username: {novo} · palavra-passe: a que definiu.", "sucesso")
             return redirect(url_for("contas"))
         except L.ErroRegra as erro:
@@ -237,7 +256,7 @@ def editar_conta(eu, id_utilizador):
         ativo = "ativo" in f or id_utilizador == eu["id_utilizador"]   # não se pode desativar a si próprio
         try:
             L.editar_conta(id_utilizador, f["nome"], f["email"], f["perfil"], f["departamento"], ativo,
-                           f.get("palavra_passe", ""))
+                           f.get("palavra_passe", ""), f.get("confirmacao", ""))
             flash(f"Conta {L.username(id_utilizador)} atualizada.", "sucesso")
             return redirect(url_for("contas"))
         except L.ErroRegra as erro:
@@ -265,8 +284,9 @@ def erro_regra(erro):
 
 if __name__ == "__main__":
     # Abre o browser uma só vez (o modo debug arranca o servidor duas vezes para poder recarregar o código)
-    if not os.environ.get("WERKZEUG_RUN_MAIN"):
+    if not os.environ.get("WERKZEUG_RUN_MAIN") and os.environ.get("ABRIR_BROWSER", "1") == "1":
         threading.Timer(1.5, lambda: webbrowser.open("http://localhost:5000")).start()
         print("\n  HelpDesk a correr em http://localhost:5000  ·  para parar: Ctrl+C ou fechar esta janela\n")
     # debug=True: ao gravar um .py ou .html o servidor recarrega sozinho (basta F5 no browser)
-    app.run(debug=True)
+    # HOST=0.0.0.0 no Docker, para o site ser visível fora do contentor
+    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=5000, debug=True)

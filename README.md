@@ -7,16 +7,32 @@ Sistema de registo e acompanhamento de incidentes de TI. Continuação do trabal
 | Frontend (o que se vê) | HTML + CSS (templates Jinja) | `templates/`, `static/estilo.css` |
 | Backend (rotas e sessão) | Python + Flask | `app.py` |
 | Lógica (regras de negócio) | Python | `logica.py` |
-| Dados | SQLite (um ficheiro) | `bd/schema.sql`, `bd/db.py` |
+| Dados | MySQL (com Docker) ou SQLite (sem Docker) | `bd/schema.sql`, `bd/db.py` |
+| Contentores | Docker Compose: MySQL + app + Adminer | `compose.yaml`, `Dockerfile` |
 
-## Como abrir
+## Como abrir com Docker (MySQL)
+Precisa do **Docker Desktop** instalado e aberto. Na pasta do projeto, num terminal:
+```
+docker compose up --build
+```
+| O quê | Onde |
+|---|---|
+| Site | http://localhost:5000 · entrar com **U001 / admin** |
+| Ver as tabelas (Adminer) | http://localhost:8080 · Sistema **MySQL**, Servidor **bd**, Utilizador **helpdesk**, Palavra-passe **helpdesk**, Base de dados **helpdesk** · o menu «Esquema da base de dados» desenha as tabelas e as ligações |
+| MySQL Workbench (opcional) | localhost, porta **3307**, utilizador **helpdesk** / **helpdesk** |
+
+- **Parar:** Ctrl+C, ou `docker compose down` (os dados ficam guardados).
+- **Começar do zero:** `docker compose down -v` (apaga a base de dados) e depois `docker compose up` outra vez.
+- **Mudar código:** gravar e F5 no browser; o código do PC está ligado ao contentor.
+
+## Como abrir sem Docker (SQLite)
 - **No VS Code:** abrir o `app.py` e carregar no ▶ (canto superior direito). O browser abre sozinho.
 - **Sem VS Code:** duplo clique em `iniciar.bat` (na 1.ª vez instala o Flask).
 - **Parar:** Ctrl+C no terminal, ou fechar a janela preta.
 - **Ao mudar código:** gravar (Ctrl+S) e carregar F5 no browser. O servidor recarrega sozinho.
 - **Começar do zero:** em Contas → «Começar do zero», ou duplo clique em `comecar_do_zero.bat` com a app parada.
 
-**Testar vários perfis ao mesmo tempo:** a sessão é partilhada por todos os separadores do mesmo browser (se entrar como outra pessoa num separador, os outros também mudam). Para ter duas pessoas abertas, usar uma janela **InPrivate** (Ctrl+Shift+N) ou outro browser.
+**Vários perfis ao mesmo tempo:** cada separador do browser tem a sua sessão. Pode ter o Rui num separador e a Marta noutro; o reload não troca a pessoa e o «Sair» só sai naquele separador.
 
 **Primeira entrada:** utilizador **`U001`**, palavra-passe **`admin`** (o administrador).
 O administrador cria as outras contas (U002, U003…) em **Contas**.

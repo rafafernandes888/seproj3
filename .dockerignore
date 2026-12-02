@@ -1,0 +1,5 @@
+bd/helpdesk.db
+__pycache__/
+.git/
+.vscode/
+*.zip

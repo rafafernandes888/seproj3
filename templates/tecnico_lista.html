@@ -12,7 +12,7 @@
 
 <table class="tabela">
   <thead>
-    <tr><th>ID</th><th>Título</th><th>Colaborador</th><th>Prioridade</th><th>Estado</th><th>Recolha</th><th></th></tr>
+    <tr><th>ID</th><th>Título</th><th>Colaborador</th><th>Prioridade</th><th>Estado</th><th>Recolha / entrega</th><th></th></tr>
   </thead>
   <tbody>
     {% for inc in incidentes %}
@@ -22,7 +22,11 @@
       <td>{{ inc.colaborador }}<br><span class="mini">{{ inc.departamento }}</span></td>
       <td>{{ badge(inc.prioridade) }}</td>
       <td>{{ badge(inc.estado) }}</td>
-      <td>{{ 'Sim' if inc.necessita_recolha else '—' }}</td>
+      <td>
+        {% set pendente = L.agendamento_pendente(inc.id_incidente) %}
+        {% if pendente %}{{ badge(pendente.tipo ~ ' agendada') }}<br><span class="mini">{{ L.data_curta(pendente.data_hora_prevista) }}</span>
+        {% elif inc.necessita_recolha %}Precisa de recolha{% else %}—{% endif %}
+      </td>
       <td class="acoes"><a class="btn btn-peq btn-pri" href="{{ url_for('detalhe', id_incidente=inc.id_incidente) }}">Abrir</a></td>
     </tr>
     {% else %}

@@ -55,7 +55,7 @@
         <h2>Agendar {{ tipo.lower() }} · {{ L.codigo(n) }}</h2>
         <p class="mini">{{ inc.titulo }} · {{ inc.colaborador }} ({{ inc.departamento }})</p>
         <input type="hidden" name="tipo" value="{{ tipo }}">
-        <div class="campo"><label>Data e hora *</label><input type="datetime-local" name="data_hora" required></div>
+        <div class="campo"><label>Data e hora *</label><input type="datetime-local" name="data_hora" min="{{ L.agora().replace(' ', 'T') }}" required></div>
         {% if reagendar %}<p class="nota">A recolha anterior não foi realizada.</p>{% endif %}
         <div class="botoes">
           <button class="btn btn-pri">Agendar</button>

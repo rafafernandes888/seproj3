@@ -34,7 +34,8 @@
       <label for="departamento">Departamento</label>
       <select id="departamento" name="departamento">{% for d in L.DEPARTAMENTOS %}<option {{ 'selected' if form.departamento == d }}>{{ d }}</option>{% endfor %}</select>
     </div>
-    <div><label for="palavra_passe">Palavra-passe inicial *</label><input id="palavra_passe" name="palavra_passe" required minlength="4"></div>
+    <div><label for="palavra_passe">Palavra-passe inicial *</label><input id="palavra_passe" name="palavra_passe" type="password" required minlength="4"></div>
+    <div><label for="confirmacao">Confirmar palavra-passe *</label><input id="confirmacao" name="confirmacao" type="password" required minlength="4"></div>
   </div>
   <div class="botoes"><button class="btn btn-pri">Criar conta</button></div>
 </form>

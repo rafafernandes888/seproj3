@@ -15,4 +15,9 @@ Partimos do trabalho do CVDA (PL01–PL06) e do enunciado do projeto. Quando sim
 | D8 | Regras todas em `logica.py`; ecrãs não escrevem na BD | Arquitetura em 3 camadas da PL05. |
 | D9 | Contador «Recolhas por reagendar» em vez de «Recolha não realizada» | Mostra o que o responsável ainda tem de fazer. |
 
+| D11 | **Uma sessão por separador do browser** | Normalmente a sessão é partilhada por todo o browser; para testar e demonstrar o fluxo com várias pessoas ao mesmo tempo, cada separador guarda o seu id (sessionStorage) e o servidor guarda quem entrou em cada um. |
+| D12 | **Filtro por departamento** no dashboard e rótulo «O seu departamento» no registo | O departamento é de onde vem o pedido (quem tem o problema), não a equipa que o trata: todos os incidentes são da equipa de TI. |
+
+| D13 | **Docker Compose com MySQL** (+ Adminer para ver as tabelas) | Todos arrancam o projeto da mesma forma com um comando, sem instalar MySQL à mão; a base de dados é um servidor a sério. Frontend e backend ficam no mesmo contentor porque as páginas HTML são geradas pelo Flask. Sem Docker, a app continua a funcionar com SQLite (o mesmo schema.sql serve para os dois). |
+
 _Acrescentar aqui novas decisões à medida que forem tomadas._

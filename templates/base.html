@@ -4,6 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>HelpDesk</title>
+  <script>
+    // Cada separador tem a sua sessão: guarda um id próprio (sessionStorage é por separador)
+    // e envia-o ao servidor num cookie. Assim dá para ter o Rui e a Marta abertos ao mesmo tempo.
+    (function () {
+      var id = sessionStorage.getItem("separador");
+      if (!id) { id = Math.random().toString(36).slice(2); sessionStorage.setItem("separador", id); }
+      function marcar() { document.cookie = "separador=" + id + "; path=/; SameSite=Lax"; }
+      marcar();
+      // O servidor diz que separador recebeu. Se foi o de outro separador, recarrega uma vez com o certo.
+      var recebido = "{{ request.cookies.get('separador', '') }}";
+      if (recebido !== id && !sessionStorage.getItem("recarregado")) {
+        sessionStorage.setItem("recarregado", "1");
+        location.reload();
+      } else {
+        sessionStorage.removeItem("recarregado");
+      }
+      // Antes de cada clique ou formulário, e ao voltar a este separador, o cookie passa a ser o deste.
+      document.addEventListener("click", marcar, true);
+      document.addEventListener("submit", marcar, true);
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) marcar(); });
+      window.addEventListener("focus", marcar);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
