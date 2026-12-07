@@ -41,7 +41,7 @@ h2 { font-size: 1.15rem; color: var(--roxo); margin: 0 0 12px; }
 @media (max-width: 900px) { .grelha { grid-template-columns: 1fr; } .topo { flex-wrap: wrap; } }
 
 /* ---------- formulários ---------- */
-form .campos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+form .campos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
 label em { font-weight: 400; color: var(--cinza); font-style: normal; }
 input, select, textarea { width: 100%; font: inherit; color: inherit; padding: 10px 12px; border: 1.5px solid #8C8299;

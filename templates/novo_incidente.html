@@ -21,11 +21,11 @@
       </select>
     </div>
     <div>
-      <label>Departamento <em>(da sua conta)</em></label>
+      <label>Departamento</label>
       <input value="{{ eu.departamento or '—' }}" readonly>
     </div>
     <div>
-      <label for="prioridade">Prioridade * <em>(a equipa de TI pode ajustar)</em></label>
+      <label for="prioridade">Prioridade *</label>
       <select id="prioridade" name="prioridade" required>
         <option value="">Escolha…</option>
         {% for p in L.PRIORIDADES %}<option {{ 'selected' if form.prioridade == p }}>{{ p }}</option>{% endfor %}
@@ -33,8 +33,8 @@
     </div>
   </div>
   <div class="campos">
-    <div><label>Data e hora <em>(automático)</em></label><input value="{{ agora }}" readonly></div>
-    <div><label>Estado <em>(automático)</em></label><input value="Aberto" readonly></div>
+    <div><label>Data e hora</label><input value="{{ agora }}" readonly></div>
+    <div><label>Estado</label><input value="Aberto" readonly></div>
   </div>
   <div class="botoes">
     <button class="btn btn-pri">Submeter</button>

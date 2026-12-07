@@ -141,11 +141,15 @@ def aguarda_recolha(inc):
 
 def minimo_para_agendar(id_incidente, tipo):
     """A data/hora mais cedo possível para agendar: agora, ou depois da tentativa anterior do mesmo tipo."""
-    minimo = agora()
+    datas = [agora()]
     anterior = _ultimo(id_incidente, tipo)
-    if anterior and anterior["data_hora_prevista"] > minimo:
-        minimo = anterior["data_hora_prevista"]
-    return minimo
+    if anterior:
+        datas.append(anterior["data_hora_prevista"])
+    if tipo == "Entrega":   # a entrega é sempre depois da recolha
+        recolha = _ultimo(id_incidente, "Recolha")
+        if recolha:
+            datas += [recolha["data_hora_prevista"], recolha["data_hora_realizacao"] or ""]
+    return max(datas)
 
 
 def pode_agendar_recolha(inc):
@@ -255,10 +259,10 @@ def agendar(id_incidente, id_responsavel, tipo, data_hora):
         raise ErroRegra("A data e a hora não são válidas.")
     if quando < datetime.now():
         raise ErroRegra("Não é possível agendar para uma data e hora que já passaram.")
-    anterior = _ultimo(id_incidente, tipo)
-    if anterior and data_hora <= anterior["data_hora_prevista"]:
-        raise ErroRegra(f"O reagendamento tem de ser depois da {tipo.lower()} anterior "
-                        f"({data_curta(anterior['data_hora_prevista'])}).")
+    minimo = minimo_para_agendar(id_incidente, tipo)
+    if data_hora <= minimo and minimo != agora():
+        raise ErroRegra(f"A {tipo.lower()} tem de ser depois de {data_curta(minimo)} "
+                        "(a tentativa anterior ou a recolha do equipamento).")
     with ligar() as con:
         con.execute(
             """INSERT INTO agendamento (id_incidente, id_responsavel, tipo, data_hora_prevista, estado)
