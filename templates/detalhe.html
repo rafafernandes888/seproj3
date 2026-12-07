@@ -21,7 +21,9 @@
 <div class="cartao"><b>Descrição</b><br>{{ inc.descricao }}</div>
 
 {# ---------- Formulário do técnico (UC04 · UC09 · UC10) ---------- #}
-{% if e_tecnico and inc.estado != 'Resolvido' %}
+{% if e_tecnico and inc.estado != 'Resolvido' and L.aguarda_recolha(inc) %}
+<p class="nota">À espera da recolha do equipamento. Pode registar intervenções depois de marcar a recolha como «Realizado».</p>
+{% elif e_tecnico and inc.estado != 'Resolvido' %}
 <form method="post" action="{{ url_for('intervencao', id_incidente=inc.id_incidente) }}" class="cartao">
   <h2>Registar intervenção</h2>
   <div class="campo">

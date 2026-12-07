@@ -20,4 +20,7 @@ Partimos do trabalho do CVDA (PL01–PL06) e do enunciado do projeto. Quando sim
 
 | D13 | **Docker Compose com MySQL** (+ Adminer para ver as tabelas) | Todos arrancam o projeto da mesma forma com um comando, sem instalar MySQL à mão; a base de dados é um servidor a sério. Frontend e backend ficam no mesmo contentor porque as páginas HTML são geradas pelo Flask. Sem Docker, a app continua a funcionar com SQLite (o mesmo schema.sql serve para os dois). |
 
+| D14 | **Ordem do processo garantida pela app**: depois de indicar a recolha, o técnico só volta a intervir (e só resolve) com a recolha realizada; um reagendamento tem de ser depois da tentativa anterior | Problemas encontrados nos testes do grupo: o técnico resolvia sem ter o equipamento e era possível reagendar para antes da data falhada. Segue a ordem do TO BE: recolha → reparação → resolver → entrega. |
+| D15 | **O departamento do incidente vem da conta do colaborador** | É o administrador que define o departamento de cada pessoa; o colaborador não tem de o escolher (nem o pode trocar) ao registar. |
+
 _Acrescentar aqui novas decisões à medida que forem tomadas._

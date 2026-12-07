@@ -21,11 +21,8 @@
       </select>
     </div>
     <div>
-      <label for="departamento">O seu departamento *</label>
-      <select id="departamento" name="departamento" required>
-        {% set meu = form.departamento or eu.departamento %}
-        {% for d in L.DEPARTAMENTOS %}<option {{ 'selected' if meu == d }}>{{ d }}</option>{% endfor %}
-      </select>
+      <label>Departamento <em>(da sua conta)</em></label>
+      <input value="{{ eu.departamento or '—' }}" readonly>
     </div>
     <div>
       <label for="prioridade">Prioridade * <em>(a equipa de TI pode ajustar)</em></label>

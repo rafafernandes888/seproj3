@@ -133,6 +133,21 @@ def agendamento_pendente(id_incidente):
     return pendentes[-1] if pendentes else None
 
 
+def aguarda_recolha(inc):
+    """True se o técnico indicou que é preciso recolher o equipamento e a recolha ainda não foi realizada."""
+    recolha = _ultimo(inc["id_incidente"], "Recolha")
+    return bool(inc["necessita_recolha"]) and (recolha is None or recolha["estado"] != "Realizado")
+
+
+def minimo_para_agendar(id_incidente, tipo):
+    """A data/hora mais cedo possível para agendar: agora, ou depois da tentativa anterior do mesmo tipo."""
+    minimo = agora()
+    anterior = _ultimo(id_incidente, tipo)
+    if anterior and anterior["data_hora_prevista"] > minimo:
+        minimo = anterior["data_hora_prevista"]
+    return minimo
+
+
 def pode_agendar_recolha(inc):
     """RNG06: só se o técnico indicou a necessidade. Pode reagendar se a última recolha não foi realizada."""
     if not inc["necessita_recolha"] or inc["estado"] == "Resolvido":
@@ -159,27 +174,33 @@ def contadores():
     agendados_hoje = _executar(
         "SELECT COUNT(*) AS n FROM agendamento WHERE estado = 'Agendado' AND data_hora_prevista LIKE ?", (hoje + "%",)
     )[0]["n"]
-    por_reagendar = 0
+    por_reagendar = 0   # recolhas ou entregas que falharam e ainda não foram reagendadas
     for inc in todos:
         if pode_agendar_recolha(inc) and _ultimo(inc["id_incidente"], "Recolha") is not None:
+            por_reagendar += 1
+        elif pode_agendar_entrega(inc) and _ultimo(inc["id_incidente"], "Entrega") is not None:
             por_reagendar += 1
     return {
         "Por atribuir": sum(1 for i in todos if not i["id_tecnico"] and i["estado"] != "Resolvido"),
         "Em curso": sum(1 for i in todos if i["estado"] == "Em curso"),
         "Recolhas/entregas hoje": agendados_hoje,
-        "Recolhas por reagendar": por_reagendar,
+        "Por reagendar": por_reagendar,
     }
 
 
 # ---------------------------------------------------------------------
 # 3. Colaborador
 # ---------------------------------------------------------------------
-def registar_incidente(id_colaborador, titulo, descricao, categoria, departamento, prioridade):
-    """UC01 · RNG01: fica ligado ao colaborador · RNG02: começa sempre em «Aberto»."""
+def registar_incidente(id_colaborador, titulo, descricao, categoria, prioridade):
+    """UC01 · RNG01: fica ligado ao colaborador · RNG02: começa sempre em «Aberto».
+    O departamento vem da conta do colaborador (definido pelo administrador)."""
     if not titulo.strip() or not descricao.strip():
         raise ErroRegra("Preencha o título e a descrição do problema.")
-    if categoria not in CATEGORIAS or departamento not in DEPARTAMENTOS or prioridade not in PRIORIDADES:
-        raise ErroRegra("Escolha a categoria, o departamento e a prioridade.")
+    if categoria not in CATEGORIAS or prioridade not in PRIORIDADES:
+        raise ErroRegra("Escolha a categoria e a prioridade.")
+    departamento = utilizador(id_colaborador)["departamento"]
+    if not departamento:
+        raise ErroRegra("A sua conta não tem departamento. Fale com o administrador.")
     with ligar() as con:
         cursor = con.execute(
             """INSERT INTO incidente (id_colaborador, titulo, descricao, categoria, departamento, prioridade,
@@ -234,6 +255,10 @@ def agendar(id_incidente, id_responsavel, tipo, data_hora):
         raise ErroRegra("A data e a hora não são válidas.")
     if quando < datetime.now():
         raise ErroRegra("Não é possível agendar para uma data e hora que já passaram.")
+    anterior = _ultimo(id_incidente, tipo)
+    if anterior and data_hora <= anterior["data_hora_prevista"]:
+        raise ErroRegra(f"O reagendamento tem de ser depois da {tipo.lower()} anterior "
+                        f"({data_curta(anterior['data_hora_prevista'])}).")
     with ligar() as con:
         con.execute(
             """INSERT INTO agendamento (id_incidente, id_responsavel, tipo, data_hora_prevista, estado)
@@ -259,6 +284,8 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
         raise ErroRegra("Só o técnico atribuído pode registar intervenções neste incidente.")
     if inc["estado"] == "Resolvido":
         raise ErroRegra("Este incidente já está resolvido.")
+    if aguarda_recolha(inc):
+        raise ErroRegra("O equipamento ainda não foi recolhido. Só pode registar intervenções depois da recolha realizada.")
     if not descricao.strip():
         raise ErroRegra("Descreva o que foi feito.")
 
@@ -271,6 +298,10 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
             raise ErroRegra("O incidente tem de estar «Em curso» antes de ser resolvido.")
         if not solucao.strip():
             raise ErroRegra("Para resolver o incidente tem de escrever a solução.")
+        # Ordem do TO BE: recolha → reparação → resolver → entrega
+        recolha = _ultimo(id_incidente, "Recolha")
+        if (inc["necessita_recolha"] or necessita_recolha) and (recolha is None or recolha["estado"] != "Realizado"):
+            raise ErroRegra("Ainda não pode resolver: o equipamento precisa de recolha e a recolha ainda não foi realizada.")
     if material_nome.strip() and int(material_quantidade) < 1:
         raise ErroRegra("A quantidade do material tem de ser pelo menos 1.")
 

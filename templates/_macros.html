@@ -47,16 +47,16 @@
   {# ----- Agendar recolha / entrega (UC05) ----- #}
   {% set tipo = 'Recolha' if L.pode_agendar_recolha(inc) else ('Entrega' if L.pode_agendar_entrega(inc) else None) %}
   {% if tipo %}
-    {% set reagendar = tipo == 'Recolha' and L.agendamentos(n) %}
+    {% set reagendar = L.agendamentos(n) | selectattr('tipo', 'equalto', tipo) | list %}
     <button class="btn btn-peq" onclick="abrir('agendar-{{ n }}')">
-      {{ 'Reagendar recolha' if reagendar else 'Agendar ' ~ tipo.lower() }}</button>
+      {{ ('Reagendar ' if reagendar else 'Agendar ') ~ tipo.lower() }}</button>
     <dialog id="agendar-{{ n }}">
       <form method="post" action="{{ url_for('agendar', id_incidente=n) }}">
         <h2>Agendar {{ tipo.lower() }} · {{ L.codigo(n) }}</h2>
         <p class="mini">{{ inc.titulo }} · {{ inc.colaborador }} ({{ inc.departamento }})</p>
         <input type="hidden" name="tipo" value="{{ tipo }}">
-        <div class="campo"><label>Data e hora *</label><input type="datetime-local" name="data_hora" min="{{ L.agora().replace(' ', 'T') }}" required></div>
-        {% if reagendar %}<p class="nota">A recolha anterior não foi realizada.</p>{% endif %}
+        <div class="campo"><label>Data e hora *</label><input type="datetime-local" name="data_hora" min="{{ L.minimo_para_agendar(n, tipo).replace(' ', 'T') }}" required></div>
+        {% if reagendar %}<p class="nota">A {{ tipo.lower() }} anterior não foi realizada.</p>{% endif %}
         <div class="botoes">
           <button class="btn btn-pri">Agendar</button>
           <button class="btn" type="button" onclick="fechar(this)">Cancelar</button>

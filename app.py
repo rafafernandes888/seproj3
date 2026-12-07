@@ -143,7 +143,7 @@ def novo_incidente(eu):
         f = request.form
         try:
             novo = L.registar_incidente(eu["id_utilizador"], f["titulo"], f["descricao"],
-                                        f.get("categoria", ""), f.get("departamento", ""), f.get("prioridade", ""))
+                                        f.get("categoria", ""), f.get("prioridade", ""))
             flash(f"Incidente {L.codigo(novo)} registado com sucesso.", "sucesso")
             return redirect(url_for("lista_incidentes"))
         except L.ErroRegra as erro:
