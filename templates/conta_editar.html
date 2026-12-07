@@ -10,7 +10,7 @@
     <div><label for="email">Email *</label><input id="email" name="email" type="email" value="{{ conta.email }}" required></div>
     <div>
       <label for="perfil">Perfil *</label>
-      <select id="perfil" name="perfil">{% for p in L.PERFIS %}<option {{ 'selected' if conta.perfil == p }}>{{ p }}</option>{% endfor %}</select>
+      <select id="perfil" name="perfil" {{ 'disabled' if conta.id_utilizador == eu.id_utilizador }}>{% for p in L.PERFIS %}<option {{ 'selected' if conta.perfil == p }}>{{ p }}</option>{% endfor %}</select>
     </div>
     <div>
       <label for="departamento">Departamento</label>

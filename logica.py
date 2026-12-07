@@ -66,7 +66,7 @@ def _executar(sql, parametros=()):
 def _historico(con, id_incidente, id_utilizador, texto, estado_novo=None):
     """Acrescenta uma linha ao histórico do incidente (RNF03: data/hora e autor)."""
     con.execute(
-        "INSERT INTO intervencao (id_incidente, id_utilizador, data_hora, descricao, estado_novo) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO intervencao (id_incidente, id_utilizador, data_hora, descricao, estado_novo) VALUES (%s, %s, %s, %s, %s)",
         (id_incidente, id_utilizador, agora(), texto, estado_novo),
     )
 
@@ -76,49 +76,52 @@ def _historico(con, id_incidente, id_utilizador, texto, estado_novo=None):
 # ---------------------------------------------------------------------
 def utilizadores(perfil=None):
     if perfil:
-        return _executar("SELECT * FROM utilizador WHERE perfil = ? AND ativo = 1 ORDER BY nome", (perfil,))
+        return _executar("SELECT * FROM utilizador WHERE perfil = %s AND ativo = 1 ORDER BY nome", (perfil,))
     return _executar("SELECT * FROM utilizador ORDER BY id_utilizador")
 
 
 def utilizador(id_utilizador):
-    linhas = _executar("SELECT * FROM utilizador WHERE id_utilizador = ?", (id_utilizador,))
+    linhas = _executar("SELECT * FROM utilizador WHERE id_utilizador = %s", (id_utilizador,))
     return linhas[0] if linhas else None
+
+
+_SQL_INCIDENTES = """SELECT i.*, c.nome AS colaborador, t.nome AS tecnico
+                     FROM incidente i
+                     JOIN utilizador c ON c.id_utilizador = i.id_colaborador
+                     LEFT JOIN utilizador t ON t.id_utilizador = i.id_tecnico"""
 
 
 def incidentes(id_colaborador=None, id_tecnico=None):
     """Lista de incidentes com o nome do colaborador e do técnico. Filtra por colaborador ou técnico (RNF01)."""
-    sql = """SELECT i.*, c.nome AS colaborador, t.nome AS tecnico
-             FROM incidente i
-             JOIN utilizador c ON c.id_utilizador = i.id_colaborador
-             LEFT JOIN utilizador t ON t.id_utilizador = i.id_tecnico
-             WHERE (? IS NULL OR i.id_colaborador = ?)
-               AND (? IS NULL OR i.id_tecnico = ?)
-             ORDER BY i.id_incidente DESC"""
-    return _executar(sql, (id_colaborador, id_colaborador, id_tecnico, id_tecnico))
+    if id_colaborador:
+        return _executar(_SQL_INCIDENTES + " WHERE i.id_colaborador = %s ORDER BY i.id_incidente DESC", (id_colaborador,))
+    if id_tecnico:
+        return _executar(_SQL_INCIDENTES + " WHERE i.id_tecnico = %s ORDER BY i.id_incidente DESC", (id_tecnico,))
+    return _executar(_SQL_INCIDENTES + " ORDER BY i.id_incidente DESC")
 
 
 def incidente(id_incidente):
-    for inc in incidentes():
-        if inc["id_incidente"] == id_incidente:
-            return inc
-    raise ErroRegra("Incidente não encontrado.")
+    linhas = _executar(_SQL_INCIDENTES + " WHERE i.id_incidente = %s", (id_incidente,))
+    if not linhas:
+        raise ErroRegra("Incidente não encontrado.")
+    return linhas[0]
 
 
 def historico(id_incidente):
     return _executar(
         """SELECT h.*, u.nome AS autor, u.perfil
            FROM intervencao h JOIN utilizador u ON u.id_utilizador = h.id_utilizador
-           WHERE h.id_incidente = ? ORDER BY h.data_hora, h.id_intervencao""",
+           WHERE h.id_incidente = %s ORDER BY h.data_hora, h.id_intervencao""",
         (id_incidente,),
     )
 
 
 def agendamentos(id_incidente):
-    return _executar("SELECT * FROM agendamento WHERE id_incidente = ? ORDER BY id_agendamento", (id_incidente,))
+    return _executar("SELECT * FROM agendamento WHERE id_incidente = %s ORDER BY id_agendamento", (id_incidente,))
 
 
 def materiais(id_incidente):
-    return _executar("SELECT * FROM material WHERE id_incidente = ? ORDER BY id_material", (id_incidente,))
+    return _executar("SELECT * FROM material WHERE id_incidente = %s ORDER BY id_material", (id_incidente,))
 
 
 def _ultimo(id_incidente, tipo):
@@ -139,17 +142,18 @@ def aguarda_recolha(inc):
     return bool(inc["necessita_recolha"]) and (recolha is None or recolha["estado"] != "Realizado")
 
 
-def minimo_para_agendar(id_incidente, tipo):
-    """A data/hora mais cedo possível para agendar: agora, ou depois da tentativa anterior do mesmo tipo."""
-    datas = [agora()]
+def data_minima(id_incidente, tipo):
+    """O agendamento novo tem de ser depois desta data: a tentativa anterior do mesmo tipo
+    e, para a entrega, a recolha do equipamento. None se não houver nenhuma."""
+    datas = []
     anterior = _ultimo(id_incidente, tipo)
     if anterior:
         datas.append(anterior["data_hora_prevista"])
-    if tipo == "Entrega":   # a entrega é sempre depois da recolha
+    if tipo == "Entrega":
         recolha = _ultimo(id_incidente, "Recolha")
         if recolha:
             datas += [recolha["data_hora_prevista"], recolha["data_hora_realizacao"] or ""]
-    return max(datas)
+    return max(datas) if datas else None
 
 
 def pode_agendar_recolha(inc):
@@ -176,7 +180,7 @@ def contadores():
     todos = incidentes()
     hoje = datetime.now().strftime("%Y-%m-%d")
     agendados_hoje = _executar(
-        "SELECT COUNT(*) AS n FROM agendamento WHERE estado = 'Agendado' AND data_hora_prevista LIKE ?", (hoje + "%",)
+        "SELECT COUNT(*) AS n FROM agendamento WHERE estado = 'Agendado' AND data_hora_prevista LIKE %s", (hoje + "%",)
     )[0]["n"]
     por_reagendar = 0   # recolhas ou entregas que falharam e ainda não foram reagendadas
     for inc in todos:
@@ -209,7 +213,7 @@ def registar_incidente(id_colaborador, titulo, descricao, categoria, prioridade)
         cursor = con.execute(
             """INSERT INTO incidente (id_colaborador, titulo, descricao, categoria, departamento, prioridade,
                                       estado, data_hora_registo, necessita_recolha)
-               VALUES (?, ?, ?, ?, ?, ?, 'Aberto', ?, 0)""",
+               VALUES (%s, %s, %s, %s, %s, %s, 'Aberto', %s, 0)""",
             (id_colaborador, titulo.strip(), descricao.strip(), categoria, departamento, prioridade, agora()),
         )
         _historico(con, cursor.lastrowid, id_colaborador, "Incidente registado.", "Aberto")
@@ -226,7 +230,7 @@ def atribuir(id_incidente, id_tecnico, id_responsavel, prioridade=None):
     if inc["estado"] == "Resolvido":
         raise ErroRegra("Um incidente resolvido já não pode ser atribuído.")
     tecnico = utilizador(id_tecnico)
-    if not tecnico or tecnico["perfil"] != "Técnico":
+    if not tecnico or tecnico["perfil"] != "Técnico" or not tecnico["ativo"]:
         raise ErroRegra("Escolha um técnico.")
     if inc["id_tecnico"] == id_tecnico:
         raise ErroRegra(f"O incidente já está atribuído a {tecnico['nome']}.")
@@ -237,10 +241,10 @@ def atribuir(id_incidente, id_tecnico, id_responsavel, prioridade=None):
     else:
         texto = f"Atribuído a {tecnico['nome']}."
     with ligar() as con:
-        con.execute("UPDATE incidente SET id_tecnico = ? WHERE id_incidente = ?", (id_tecnico, id_incidente))
+        con.execute("UPDATE incidente SET id_tecnico = %s WHERE id_incidente = %s", (id_tecnico, id_incidente))
         _historico(con, id_incidente, id_responsavel, texto)
         if prioridade and prioridade != inc["prioridade"]:
-            con.execute("UPDATE incidente SET prioridade = ? WHERE id_incidente = ?", (prioridade, id_incidente))
+            con.execute("UPDATE incidente SET prioridade = %s WHERE id_incidente = %s", (prioridade, id_incidente))
             _historico(con, id_incidente, id_responsavel, f"Prioridade ajustada de {inc['prioridade']} para {prioridade}.")
 
 
@@ -259,14 +263,14 @@ def agendar(id_incidente, id_responsavel, tipo, data_hora):
         raise ErroRegra("A data e a hora não são válidas.")
     if quando < datetime.now():
         raise ErroRegra("Não é possível agendar para uma data e hora que já passaram.")
-    minimo = minimo_para_agendar(id_incidente, tipo)
-    if data_hora <= minimo and minimo != agora():
-        raise ErroRegra(f"A {tipo.lower()} tem de ser depois de {data_curta(minimo)} "
+    minima = data_minima(id_incidente, tipo)
+    if minima and data_hora <= minima:
+        raise ErroRegra(f"A {tipo.lower()} tem de ser depois de {data_curta(minima)} "
                         "(a tentativa anterior ou a recolha do equipamento).")
     with ligar() as con:
         con.execute(
             """INSERT INTO agendamento (id_incidente, id_responsavel, tipo, data_hora_prevista, estado)
-               VALUES (?, ?, ?, ?, 'Agendado')""",
+               VALUES (%s, %s, %s, %s, 'Agendado')""",
             (id_incidente, id_responsavel, tipo, data_hora),
         )
         _historico(con, id_incidente, id_responsavel, f"{tipo} agendada para {data_curta(data_hora)}.")
@@ -292,6 +296,12 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
         raise ErroRegra("O equipamento ainda não foi recolhido. Só pode registar intervenções depois da recolha realizada.")
     if not descricao.strip():
         raise ErroRegra("Descreva o que foi feito.")
+    if estado_novo not in (None, "Em curso", "Resolvido"):
+        raise ErroRegra("Estado inválido.")
+    try:
+        material_quantidade = int(material_quantidade)
+    except (TypeError, ValueError):
+        raise ErroRegra("A quantidade do material tem de ser um número.")
 
     if estado_novo == inc["estado"]:
         estado_novo = None
@@ -306,20 +316,20 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
         recolha = _ultimo(id_incidente, "Recolha")
         if (inc["necessita_recolha"] or necessita_recolha) and (recolha is None or recolha["estado"] != "Realizado"):
             raise ErroRegra("Ainda não pode resolver: o equipamento precisa de recolha e a recolha ainda não foi realizada.")
-    if material_nome.strip() and int(material_quantidade) < 1:
+    if material_nome.strip() and material_quantidade < 1:
         raise ErroRegra("A quantidade do material tem de ser pelo menos 1.")
 
     with ligar() as con:
         if estado_novo:
-            con.execute("UPDATE incidente SET estado = ? WHERE id_incidente = ?", (estado_novo, id_incidente))
+            con.execute("UPDATE incidente SET estado = %s WHERE id_incidente = %s", (estado_novo, id_incidente))
         if estado_novo == "Resolvido":
-            con.execute("UPDATE incidente SET solucao = ? WHERE id_incidente = ?", (solucao.strip(), id_incidente))
+            con.execute("UPDATE incidente SET solucao = %s WHERE id_incidente = %s", (solucao.strip(), id_incidente))
         if necessita_recolha and not inc["necessita_recolha"]:
-            con.execute("UPDATE incidente SET necessita_recolha = 1 WHERE id_incidente = ?", (id_incidente,))
+            con.execute("UPDATE incidente SET necessita_recolha = 1 WHERE id_incidente = %s", (id_incidente,))
         if material_nome.strip():
             con.execute(
-                "INSERT INTO material (id_incidente, nome, quantidade) VALUES (?, ?, ?)",
-                (id_incidente, material_nome.strip(), int(material_quantidade)),
+                "INSERT INTO material (id_incidente, nome, quantidade) VALUES (%s, %s, %s)",
+                (id_incidente, material_nome.strip(), material_quantidade),
             )
         _historico(con, id_incidente, id_tecnico, descricao.strip(), estado_novo)
         if necessita_recolha and not inc["necessita_recolha"]:
@@ -328,7 +338,7 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
 
 def registar_resultado(id_agendamento, id_tecnico, realizado):
     """UC06: o técnico confirma se a recolha/entrega foi feita. Se não foi, o responsável reagenda."""
-    linhas = _executar("SELECT * FROM agendamento WHERE id_agendamento = ?", (id_agendamento,))
+    linhas = _executar("SELECT * FROM agendamento WHERE id_agendamento = %s", (id_agendamento,))
     if not linhas:
         raise ErroRegra("Agendamento não encontrado.")
     ag = linhas[0]
@@ -340,7 +350,7 @@ def registar_resultado(id_agendamento, id_tecnico, realizado):
     estado = "Realizado" if realizado else "Não realizado"
     with ligar() as con:
         con.execute(
-            "UPDATE agendamento SET estado = ?, data_hora_realizacao = ? WHERE id_agendamento = ?",
+            "UPDATE agendamento SET estado = %s, data_hora_realizacao = %s WHERE id_agendamento = %s",
             (estado, agora() if realizado else None, id_agendamento),
         )
         texto = f"{ag['tipo']} realizada." if realizado else f"{ag['tipo']} não realizada — é preciso reagendar."
@@ -358,7 +368,7 @@ def _validar_conta(nome, email, perfil, id_utilizador=None):
     if perfil not in PERFIS:
         raise ErroRegra("Escolha um perfil.")
     repetido = _executar(
-        "SELECT 1 FROM utilizador WHERE lower(email) = lower(?) AND id_utilizador != ?",
+        "SELECT 1 FROM utilizador WHERE lower(email) = lower(%s) AND id_utilizador != %s",
         (email.strip(), id_utilizador or 0),
     )
     if repetido:
@@ -378,7 +388,7 @@ def criar_conta(nome, email, perfil, departamento, palavra_passe, confirmacao):
     _validar_palavra_passe(palavra_passe, confirmacao)
     with ligar() as con:
         cursor = con.execute(
-            "INSERT INTO utilizador (nome, email, perfil, departamento, palavra_passe) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO utilizador (nome, email, perfil, departamento, palavra_passe) VALUES (%s, %s, %s, %s, %s)",
             (nome.strip(), email.strip(), perfil, departamento, generate_password_hash(palavra_passe)),
         )
         return username(cursor.lastrowid)
@@ -391,12 +401,12 @@ def editar_conta(id_utilizador, nome, email, perfil, departamento, ativo, palavr
         _validar_palavra_passe(palavra_passe, confirmacao)
     with ligar() as con:
         con.execute(
-            "UPDATE utilizador SET nome = ?, email = ?, perfil = ?, departamento = ?, ativo = ? WHERE id_utilizador = ?",
+            "UPDATE utilizador SET nome = %s, email = %s, perfil = %s, departamento = %s, ativo = %s WHERE id_utilizador = %s",
             (nome.strip(), email.strip(), perfil, departamento, 1 if ativo else 0, id_utilizador),
         )
         if palavra_passe:
             con.execute(
-                "UPDATE utilizador SET palavra_passe = ? WHERE id_utilizador = ?",
+                "UPDATE utilizador SET palavra_passe = %s WHERE id_utilizador = %s",
                 (generate_password_hash(palavra_passe), id_utilizador),
             )
 

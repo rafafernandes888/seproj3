@@ -1,7 +1,6 @@
 """
 HELPDESK — Grupo 3 · Servidor web (Flask)
-Para abrir: correr este ficheiro (botão ▶ no VS Code) ou duplo clique em iniciar.bat.
-O browser abre sozinho em http://localhost:5000
+Arranca com o Docker:  docker compose up --build   →   http://localhost:5000  (U001 / admin)
 
 Cada função abaixo é uma ROTA: um endereço do site.
   - GET  = mostrar uma página
@@ -9,19 +8,15 @@ Cada função abaixo é uma ROTA: um endereço do site.
 As regras estão todas em logica.py; aqui só se liga o site à lógica.
 """
 import os
-import threading
-import webbrowser
 from datetime import date, datetime
 from functools import wraps
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 
 import logica as L
-from bd.db import preparar_bd, repor
 
 app = Flask(__name__)
-app.secret_key = "helpdesk-grupo3"   # assina o cookie da sessão (num sistema real viria de uma variável de ambiente)
-preparar_bd()
+app.secret_key = os.environ.get("SECRET_KEY", "helpdesk-grupo3")   # assina o cookie da sessão
 
 # Disponível em todos os templates: L.codigo, L.data_curta, etc.
 app.jinja_env.globals["L"] = L
@@ -179,7 +174,8 @@ def voltar():
 def atribuir(eu, id_incidente):
     """UC03 · Atribuir ou reatribuir (e ajustar a prioridade)."""
     try:
-        L.atribuir(id_incidente, int(request.form["id_tecnico"]), eu["id_utilizador"], request.form.get("prioridade"))
+        id_tecnico = int(request.form.get("id_tecnico") or 0)
+        L.atribuir(id_incidente, id_tecnico, eu["id_utilizador"], request.form.get("prioridade"))
         inc = L.incidente(id_incidente)
         flash(f"{L.codigo(id_incidente)} atribuído a {inc['tecnico']}.", "sucesso")
     except L.ErroRegra as erro:
@@ -209,7 +205,7 @@ def intervencao(eu, id_incidente):
         L.registar_intervencao(
             id_incidente, eu["id_utilizador"], f.get("descricao", ""),
             f.get("estado_novo") or None, f.get("solucao", ""),
-            f.get("material", ""), int(f.get("quantidade") or 1), "necessita_recolha" in f,
+            f.get("material", ""), f.get("quantidade") or 1, "necessita_recolha" in f,
         )
         flash("Intervenção registada.", "sucesso")
     except L.ErroRegra as erro:
@@ -230,7 +226,7 @@ def resultado(eu, id_agendamento):
 
 
 # ---------------------------------------------------------------------
-# Administrador: contas e dados (UC07)
+# Administrador: contas (UC07)
 # ---------------------------------------------------------------------
 @app.route("/contas", methods=["GET", "POST"])
 @requer("Administrador")
@@ -253,26 +249,17 @@ def editar_conta(eu, id_utilizador):
     conta = L.utilizador(id_utilizador)
     if request.method == "POST":
         f = request.form
-        ativo = "ativo" in f or id_utilizador == eu["id_utilizador"]   # não se pode desativar a si próprio
+        proprio = id_utilizador == eu["id_utilizador"]   # o administrador não se pode desativar nem tirar o perfil
+        ativo = "ativo" in f or proprio
+        perfil = "Administrador" if proprio else f.get("perfil", "")
         try:
-            L.editar_conta(id_utilizador, f["nome"], f["email"], f["perfil"], f["departamento"], ativo,
+            L.editar_conta(id_utilizador, f["nome"], f["email"], perfil, f["departamento"], ativo,
                            f.get("palavra_passe", ""), f.get("confirmacao", ""))
             flash(f"Conta {L.username(id_utilizador)} atualizada.", "sucesso")
             return redirect(url_for("contas"))
         except L.ErroRegra as erro:
             flash(str(erro), "erro")
     return render_template("conta_editar.html", eu=eu, conta=conta)
-
-
-@app.route("/dados/<modo>", methods=["POST"])
-@requer("Administrador")
-def dados(eu, modo):
-    """Apagar tudo (começar do zero) ou carregar os dados de demonstração."""
-    repor(demo=(modo == "demo"))
-    session.clear()
-    flash("Dados de demonstração carregados. Entre com U001 / 1234." if modo == "demo"
-          else "Base de dados limpa. Entre com U001 / admin.", "sucesso")
-    return redirect(url_for("entrar"))
 
 
 @app.errorhandler(L.ErroRegra)
@@ -283,10 +270,5 @@ def erro_regra(erro):
 
 
 if __name__ == "__main__":
-    # Abre o browser uma só vez (o modo debug arranca o servidor duas vezes para poder recarregar o código)
-    if not os.environ.get("WERKZEUG_RUN_MAIN") and os.environ.get("ABRIR_BROWSER", "1") == "1":
-        threading.Timer(1.5, lambda: webbrowser.open("http://localhost:5000")).start()
-        print("\n  HelpDesk a correr em http://localhost:5000  ·  para parar: Ctrl+C ou fechar esta janela\n")
-    # debug=True: ao gravar um .py ou .html o servidor recarrega sozinho (basta F5 no browser)
-    # HOST=0.0.0.0 no Docker, para o site ser visível fora do contentor
-    app.run(host=os.environ.get("HOST", "127.0.0.1"), port=5000, debug=True)
+    # host 0.0.0.0: o site fica visível fora do contentor · debug: ao gravar, recarrega sozinho
+    app.run(host="0.0.0.0", port=5000, debug=True)

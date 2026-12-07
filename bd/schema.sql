@@ -1,27 +1,27 @@
 -- =====================================================================
--- HelpDesk - Grupo 3 · Esquema da base de dados
--- Funciona em MySQL (Docker) e em SQLite (sem Docker).
--- Ver o diagrama em docs/modelo_dados.md
--- Regra deste ficheiro: cada comando acaba em ponto e vírgula, e os comentários não levam ponto e vírgula.
+-- HelpDesk · Grupo 3 · Base de dados (MySQL)
+-- O Docker corre este ficheiro sozinho na primeira vez que o MySQL arranca
+-- (ver compose.yaml). Para recomeçar do zero: docker compose down -v
 -- =====================================================================
+SET NAMES utf8mb4;
 
 -- Quem usa o sistema. O perfil diz o que cada um pode fazer.
 -- O username é o próprio id com o formato U001, U002…
 CREATE TABLE utilizador (
-    id_utilizador INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_utilizador INT AUTO_INCREMENT PRIMARY KEY,
     nome          VARCHAR(100) NOT NULL,
     email         VARCHAR(150) NOT NULL UNIQUE,
     perfil        VARCHAR(20)  NOT NULL CHECK (perfil IN ('Colaborador', 'Técnico', 'Responsável', 'Administrador')),
     departamento  VARCHAR(50),
-    palavra_passe VARCHAR(255) NOT NULL,            -- guardada cifrada (hash), nunca em texto
-    ativo         INTEGER      NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
+    palavra_passe VARCHAR(255) NOT NULL,            -- cifrada (hash), nunca em texto
+    ativo         TINYINT      NOT NULL DEFAULT 1
 );
 
 -- O centro de tudo: o problema registado pelo colaborador.
 CREATE TABLE incidente (
-    id_incidente      INTEGER PRIMARY KEY AUTOINCREMENT,
-    id_colaborador    INTEGER      NOT NULL,
-    id_tecnico        INTEGER,                        -- vazio até ser atribuído
+    id_incidente      INT AUTO_INCREMENT PRIMARY KEY,
+    id_colaborador    INT          NOT NULL,
+    id_tecnico        INT,                            -- vazio até ser atribuído
     titulo            VARCHAR(150) NOT NULL,
     descricao         TEXT         NOT NULL,
     categoria         VARCHAR(20)  NOT NULL CHECK (categoria IN ('Hardware', 'Software', 'Rede', 'Acessos', 'Outro')),
@@ -29,7 +29,7 @@ CREATE TABLE incidente (
     prioridade        VARCHAR(10)  NOT NULL CHECK (prioridade IN ('Baixa', 'Média', 'Alta')),
     estado            VARCHAR(20)  NOT NULL DEFAULT 'Aberto' CHECK (estado IN ('Aberto', 'Em curso', 'Resolvido')),
     data_hora_registo VARCHAR(16)  NOT NULL,          -- 'AAAA-MM-DD HH:MM'
-    necessita_recolha INTEGER      NOT NULL DEFAULT 0 CHECK (necessita_recolha IN (0, 1)),
+    necessita_recolha TINYINT      NOT NULL DEFAULT 0,
     solucao           TEXT,
     FOREIGN KEY (id_colaborador) REFERENCES utilizador (id_utilizador),
     FOREIGN KEY (id_tecnico)     REFERENCES utilizador (id_utilizador)
@@ -37,21 +37,21 @@ CREATE TABLE incidente (
 
 -- Histórico: tudo o que acontece ao incidente fica aqui, com data/hora e autor.
 CREATE TABLE intervencao (
-    id_intervencao INTEGER PRIMARY KEY AUTOINCREMENT,
-    id_incidente   INTEGER     NOT NULL,
-    id_utilizador  INTEGER     NOT NULL,
+    id_intervencao INT AUTO_INCREMENT PRIMARY KEY,
+    id_incidente   INT         NOT NULL,
+    id_utilizador  INT         NOT NULL,
     data_hora      VARCHAR(16) NOT NULL,
     descricao      TEXT        NOT NULL,
-    estado_novo    VARCHAR(20) CHECK (estado_novo IN ('Aberto', 'Em curso', 'Resolvido')),   -- só se o estado mudou
+    estado_novo    VARCHAR(20),                       -- só se o estado mudou
     FOREIGN KEY (id_incidente)  REFERENCES incidente (id_incidente),
     FOREIGN KEY (id_utilizador) REFERENCES utilizador (id_utilizador)
 );
 
--- Recolhas e entregas de equipamento (sempre ligadas a um incidente).
+-- Recolhas e entregas do equipamento (sempre ligadas a um incidente).
 CREATE TABLE agendamento (
-    id_agendamento       INTEGER PRIMARY KEY AUTOINCREMENT,
-    id_incidente         INTEGER     NOT NULL,
-    id_responsavel       INTEGER     NOT NULL,
+    id_agendamento       INT AUTO_INCREMENT PRIMARY KEY,
+    id_incidente         INT         NOT NULL,
+    id_responsavel       INT         NOT NULL,
     tipo                 VARCHAR(10) NOT NULL CHECK (tipo IN ('Recolha', 'Entrega')),
     data_hora_prevista   VARCHAR(16) NOT NULL,
     estado               VARCHAR(20) NOT NULL DEFAULT 'Agendado' CHECK (estado IN ('Agendado', 'Realizado', 'Não realizado')),
@@ -62,9 +62,14 @@ CREATE TABLE agendamento (
 
 -- Material usado pelo técnico num incidente.
 CREATE TABLE material (
-    id_material  INTEGER PRIMARY KEY AUTOINCREMENT,
-    id_incidente INTEGER      NOT NULL,
+    id_material  INT AUTO_INCREMENT PRIMARY KEY,
+    id_incidente INT          NOT NULL,
     nome         VARCHAR(100) NOT NULL,
-    quantidade   INTEGER      NOT NULL CHECK (quantidade > 0),
+    quantidade   INT          NOT NULL CHECK (quantidade > 0),
     FOREIGN KEY (id_incidente) REFERENCES incidente (id_incidente)
 );
+
+-- A primeira conta: o administrador (U001 / admin). A palavra-passe vai cifrada.
+INSERT INTO utilizador (nome, email, perfil, departamento, palavra_passe) VALUES
+('Administrador', 'admin@empresa.pt', 'Administrador', 'TI',
+ 'scrypt:32768:8:1$S5Hmu3lVBP1XlRpq$1823481f5bb8171f75d3e6790448b61e01d13c74392a1562ef33e36b36ec7448a5a8070b7f29a48f1cf31c8a5cbeffdbc0b4f13bc5ffced8c442a8199b227d75');

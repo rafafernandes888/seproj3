@@ -40,18 +40,4 @@
   <div class="botoes"><button class="btn btn-pri">Criar conta</button></div>
 </form>
 
-<section class="cartao">
-  <h2>Dados</h2>
-  <p class="mini">Para testar do zero ou preparar a apresentação. Qualquer uma das opções apaga os dados atuais.</p>
-  <div class="botoes">
-    <form method="post" action="{{ url_for('dados', modo='demo') }}"
-          onsubmit="return confirm('Apagar tudo e carregar os dados de demonstração?')">
-      <button class="btn">Carregar dados de demonstração</button>
-    </form>
-    <form method="post" action="{{ url_for('dados', modo='limpar') }}"
-          onsubmit="return confirm('Apagar tudo e ficar só com o administrador?')">
-      <button class="btn btn-perigo">Começar do zero</button>
-    </form>
-  </div>
-</section>
 {% endblock %}
