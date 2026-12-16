@@ -3,16 +3,22 @@
 {% block conteudo %}
 <div class="cabecalho">
   <div>
-    <h1>Os meus incidentes</h1>
-    <p class="sub">Incidentes atribuídos a si pelo responsável da equipa.</p>
+    <h1>{{ saudacao }}, {{ eu.nome.split()[0] }}</h1>
+    <p class="sub">Os incidentes atribuídos a si, dos mais urgentes para os menos urgentes.</p>
   </div>
   <a class="btn btn-peq" style="margin-bottom:20px" href="{{ url_for('lista_incidentes', todos=0 if todos else 1) }}">
     {{ 'Esconder resolvidos' if todos else 'Mostrar também os resolvidos' }}</a>
 </div>
 
+<div class="contadores">
+  {% for texto, numero in resumo.items() %}
+    <div class="contador"><b>{{ numero }}</b><span>{{ texto }}</span></div>
+  {% endfor %}
+</div>
+
 <table class="tabela">
   <thead>
-    <tr><th>ID</th><th>Título</th><th>Colaborador</th><th>Prioridade</th><th>Estado</th><th>Recolha / entrega</th><th></th></tr>
+    <tr><th>ID</th><th>Título</th><th>Colaborador</th><th>Prioridade</th><th>Estado</th><th>O que fazer</th><th></th></tr>
   </thead>
   <tbody>
     {% for inc in incidentes %}
@@ -22,15 +28,11 @@
       <td>{{ inc.colaborador }}<br><span class="mini">{{ inc.departamento }}</span></td>
       <td>{{ badge(inc.prioridade) }}</td>
       <td>{{ badge(inc.estado) }}</td>
-      <td>
-        {% set pendente = L.agendamento_pendente(inc.id_incidente) %}
-        {% if pendente %}{{ badge(pendente.tipo ~ ' agendada') }}<br><span class="mini">{{ L.data_curta(pendente.data_hora_prevista) }}</span>
-        {% elif inc.necessita_recolha %}Precisa de recolha{% else %}—{% endif %}
-      </td>
+      <td>{{ L.o_que_fazer(inc) }}</td>
       <td class="acoes"><a class="btn btn-peq btn-pri" href="{{ url_for('detalhe', id_incidente=inc.id_incidente) }}">Abrir</a></td>
     </tr>
     {% else %}
-    <tr><td colspan="7" class="vazio">Não tem incidentes por tratar.</td></tr>
+    <tr><td colspan="7" class="vazio">Não tem incidentes por tratar. Quando o responsável lhe atribuir um, aparece aqui.</td></tr>
     {% endfor %}
   </tbody>
 </table>

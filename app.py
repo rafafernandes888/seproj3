@@ -1,12 +1,4 @@
-"""
-HELPDESK — Grupo 3 · Servidor web (Flask)
-Arranca com o Docker:  docker compose up --build   →   http://localhost:5000  (U001 / admin)
-
-Cada função abaixo é uma ROTA: um endereço do site.
-  - GET  = mostrar uma página
-  - POST = receber um formulário, chamar a lógica e voltar a mostrar a página
-As regras estão todas em logica.py; aqui só se liga o site à lógica.
-"""
+# HelpDesk · Grupo 3 — servidor Flask: as páginas (rotas) e quem pode abrir cada uma.
 import os
 from datetime import date, datetime
 from functools import wraps
@@ -16,19 +8,13 @@ from flask import Flask, flash, redirect, render_template, request, session, url
 import logica as L
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "helpdesk-grupo3")   # assina o cookie da sessão
+app.secret_key = os.environ.get("SECRET_KEY", "helpdesk-grupo3")
 
-# Disponível em todos os templates: L.codigo, L.data_curta, etc.
+# deixa os templates usar as funções de logica.py
 app.jinja_env.globals["L"] = L
 
 
-# ---------------------------------------------------------------------
-# Sessão e permissões (RNF01: cada perfil só acede ao que pode)
-# ---------------------------------------------------------------------
-# Cada separador do browser tem a sua sessão (ver o script no topo de templates/base.html).
-# O browser envia o cookie "separador" com o id do separador; a sessão guarda quem entrou em cada um:
-#   session["contas"] = {"id-do-separador": id_utilizador, ...}
-# Assim dá para ter, por exemplo, o Rui e a Marta abertos ao mesmo tempo em separadores diferentes.
+# Sessão e permissões. Cada separador do browser tem a sua sessão (ver base.html).
 def separador():
     return request.cookies.get("separador", "")
 
@@ -39,7 +25,6 @@ def utilizador_atual():
 
 
 def requer(*perfis):
-    """Decorador: só deixa entrar quem tem sessão iniciada e um dos perfis indicados."""
     def decorador(funcao):
         @wraps(funcao)
         def verificar(*args, **kwargs):
@@ -54,12 +39,10 @@ def requer(*perfis):
     return decorador
 
 
-# ---------------------------------------------------------------------
-# Entrar e sair (UC08)
-# ---------------------------------------------------------------------
+# Entrar e sair
 @app.route("/entrar", methods=["GET", "POST"])
 def entrar():
-    if request.method == "GET" and utilizador_atual():   # este separador já tem sessão
+    if request.method == "GET" and utilizador_atual():
         return redirect(url_for("inicio"))
     if request.method == "POST":
         try:
@@ -75,7 +58,6 @@ def entrar():
 
 @app.route("/sair")
 def sair():
-    """Sai só neste separador; os outros continuam com a sua sessão."""
     contas = session.get("contas", {})
     contas.pop(separador(), None)
     session["contas"] = contas
@@ -85,31 +67,40 @@ def sair():
 @app.route("/")
 @requer()
 def inicio(eu):
-    """Cada perfil tem a sua página inicial."""
     if eu["perfil"] == "Administrador":
         return redirect(url_for("contas"))
     return redirect(url_for("lista_incidentes"))
 
 
-# ---------------------------------------------------------------------
 # Incidentes
-# ---------------------------------------------------------------------
 @app.route("/incidentes")
 @requer("Colaborador", "Técnico", "Responsável")
 def lista_incidentes(eu):
+    hora = datetime.now().hour
+    saudacao = "Bom dia" if hora < 13 else "Boa tarde" if hora < 20 else "Boa noite"
+
     if eu["perfil"] == "Colaborador":
-        return render_template("colaborador_lista.html", eu=eu,
-                               incidentes=L.incidentes(id_colaborador=eu["id_utilizador"]))
+        meus = L.incidentes(id_colaborador=eu["id_utilizador"])
+        return render_template("colaborador_lista.html", eu=eu, saudacao=saudacao,
+                               incidentes=meus, resumo=L.contar_estados(meus))
 
     if eu["perfil"] == "Técnico":
         todos = request.args.get("todos") == "1"
-        lista = L.incidentes(id_tecnico=eu["id_utilizador"])
-        if not todos:   # esconde os resolvidos, exceto se ainda houver recolha/entrega por realizar
-            lista = [i for i in lista
+        meus = L.incidentes(id_tecnico=eu["id_utilizador"])
+        lista = meus
+        if not todos:
+            lista = [i for i in meus
                      if i["estado"] != "Resolvido" or L.agendamento_pendente(i["id_incidente"])]
-        return render_template("tecnico_lista.html", eu=eu, incidentes=lista, todos=todos)
+        resumo = {
+            "Por começar": len([i for i in meus if i["estado"] == "Aberto"]),
+            "Em curso": len([i for i in meus if i["estado"] == "Em curso"]),
+            "À espera de recolha": len([i for i in meus if i["estado"] != "Resolvido" and L.aguarda_recolha(i)]),
+            "Recolhas/entregas por registar": len([i for i in meus if L.agendamento_pendente(i["id_incidente"])]),
+        }
+        return render_template("tecnico_lista.html", eu=eu, saudacao=saudacao, todos=todos,
+                               incidentes=L.por_prioridade(lista), resumo=resumo)
 
-    # Responsável: Ecrã 2 · Dashboard (UC02), com filtros por estado e técnico
+    # Responsável: dashboard com filtros
     filtro_estado = request.args.get("estado", "")
     filtro_tecnico = request.args.get("tecnico", "")
     filtro_departamento = request.args.get("departamento", "")
@@ -122,18 +113,16 @@ def lista_incidentes(eu):
         lista = [i for i in lista if not i["id_tecnico"]]
     elif filtro_tecnico:
         lista = [i for i in lista if str(i["id_tecnico"]) == filtro_tecnico]
-    hora = datetime.now().hour
     return render_template(
-        "dashboard.html", eu=eu, incidentes=lista, contadores=L.contadores(), tecnicos=L.utilizadores("Técnico"),
+        "dashboard.html", eu=eu, incidentes=L.por_prioridade(lista), contadores=L.contadores(), tecnicos=L.utilizadores("Técnico"),
         filtro_estado=filtro_estado, filtro_tecnico=filtro_tecnico, filtro_departamento=filtro_departamento, hoje=date.today().strftime("%d/%m/%Y"),
-        saudacao="Bom dia" if hora < 13 else "Boa tarde" if hora < 20 else "Boa noite",
+        saudacao=saudacao,
     )
 
 
 @app.route("/incidentes/novo", methods=["GET", "POST"])
 @requer("Colaborador")
 def novo_incidente(eu):
-    """Ecrã 1 · Registar incidente (UC01)."""
     if request.method == "POST":
         f = request.form
         try:
@@ -149,7 +138,6 @@ def novo_incidente(eu):
 @app.route("/incidentes/<int:id_incidente>")
 @requer("Colaborador", "Técnico", "Responsável")
 def detalhe(eu, id_incidente):
-    """Ecrã 3 · Detalhe do incidente. Cada perfil só vê os incidentes a que tem acesso (RNF01)."""
     inc = L.incidente(id_incidente)
     if eu["perfil"] == "Colaborador" and inc["id_colaborador"] != eu["id_utilizador"]:
         return redirect(url_for("lista_incidentes"))
@@ -157,7 +145,7 @@ def detalhe(eu, id_incidente):
         return redirect(url_for("lista_incidentes"))
     return render_template(
         "detalhe.html", eu=eu, inc=inc,
-        historico=L.historico(id_incidente),
+        historico=L.historico_colaborador(id_incidente) if eu["perfil"] == "Colaborador" else L.historico(id_incidente),
         agendamentos=L.agendamentos(id_incidente),
         materiais=L.materiais(id_incidente),
         tecnicos=L.utilizadores("Técnico"),
@@ -165,14 +153,12 @@ def detalhe(eu, id_incidente):
 
 
 def voltar():
-    """Depois de uma ação, volta à página de onde veio (dashboard ou detalhe)."""
     return redirect(request.referrer or url_for("lista_incidentes"))
 
 
 @app.route("/incidentes/<int:id_incidente>/atribuir", methods=["POST"])
 @requer("Responsável")
 def atribuir(eu, id_incidente):
-    """UC03 · Atribuir ou reatribuir (e ajustar a prioridade)."""
     try:
         id_tecnico = int(request.form.get("id_tecnico") or 0)
         L.atribuir(id_incidente, id_tecnico, eu["id_utilizador"], request.form.get("prioridade"))
@@ -186,7 +172,6 @@ def atribuir(eu, id_incidente):
 @app.route("/incidentes/<int:id_incidente>/agendar", methods=["POST"])
 @requer("Responsável")
 def agendar(eu, id_incidente):
-    """UC05 · Agendar recolha ou entrega. O browser envia '2026-12-01T10:00'."""
     try:
         data_hora = request.form.get("data_hora", "").replace("T", " ")
         L.agendar(id_incidente, eu["id_utilizador"], request.form["tipo"], data_hora)
@@ -199,7 +184,6 @@ def agendar(eu, id_incidente):
 @app.route("/incidentes/<int:id_incidente>/intervencao", methods=["POST"])
 @requer("Técnico")
 def intervencao(eu, id_incidente):
-    """UC04 · UC09 · UC10 · Registar intervenção, mudar estado, material, necessidade de recolha."""
     f = request.form
     try:
         L.registar_intervencao(
@@ -216,7 +200,6 @@ def intervencao(eu, id_incidente):
 @app.route("/agendamentos/<int:id_agendamento>/resultado", methods=["POST"])
 @requer("Técnico")
 def resultado(eu, id_agendamento):
-    """UC06 · Registar se a recolha/entrega foi realizada."""
     try:
         L.registar_resultado(id_agendamento, eu["id_utilizador"], request.form["realizado"] == "1")
         flash("Resultado registado.", "sucesso")
@@ -225,31 +208,40 @@ def resultado(eu, id_agendamento):
     return voltar()
 
 
-# ---------------------------------------------------------------------
-# Administrador: contas (UC07)
-# ---------------------------------------------------------------------
+# Administrador: contas
 @app.route("/contas", methods=["GET", "POST"])
 @requer("Administrador")
 def contas(eu):
+    erro = None
     if request.method == "POST":
         f = request.form
         try:
             novo = L.criar_conta(f["nome"], f["email"], f["perfil"], f["departamento"], f["palavra_passe"],
                                 f.get("confirmacao", ""))
-            flash(f"Conta criada. Username: {novo} · palavra-passe: a que definiu.", "sucesso")
+            flash(f"Conta de {f['nome']} criada. Username: {novo}", "sucesso")
             return redirect(url_for("contas"))
-        except L.ErroRegra as erro:
-            flash(str(erro), "erro")
-    return render_template("contas.html", eu=eu, contas=L.utilizadores(), form=request.form)
+        except L.ErroRegra as e:
+            erro = str(e)
+    todas = L.utilizadores()
+    filtro = request.args.get("perfil", "")
+    por_perfil = {}
+    for perfil in L.PERFIS:
+        por_perfil[perfil] = len([c for c in todas if c["perfil"] == perfil])
+    lista = [c for c in todas if c["perfil"] == filtro] if filtro else todas
+    return render_template("contas.html", eu=eu, contas=lista, por_perfil=por_perfil, filtro=filtro,
+                           total=len(todas), form=request.form, erro=erro)
 
 
 @app.route("/contas/<int:id_utilizador>", methods=["GET", "POST"])
 @requer("Administrador")
 def editar_conta(eu, id_utilizador):
     conta = L.utilizador(id_utilizador)
+    if not conta:
+        flash("Conta não encontrada.", "erro")
+        return redirect(url_for("contas"))
     if request.method == "POST":
         f = request.form
-        proprio = id_utilizador == eu["id_utilizador"]   # o administrador não se pode desativar nem tirar o perfil
+        proprio = id_utilizador == eu["id_utilizador"]  # o admin não se desativa a si próprio
         ativo = "ativo" in f or proprio
         perfil = "Administrador" if proprio else f.get("perfil", "")
         try:
@@ -264,11 +256,9 @@ def editar_conta(eu, id_utilizador):
 
 @app.errorhandler(L.ErroRegra)
 def erro_regra(erro):
-    """Qualquer regra falhada que não foi tratada na rota: mostra a mensagem e volta ao início."""
     flash(str(erro), "erro")
     return redirect(url_for("inicio"))
 
 
 if __name__ == "__main__":
-    # host 0.0.0.0: o site fica visível fora do contentor · debug: ao gravar, recarrega sozinho
     app.run(host="0.0.0.0", port=5000, debug=True)

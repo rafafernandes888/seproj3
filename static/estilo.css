@@ -1,6 +1,4 @@
-/* =====================================================================
-   HelpDesk — estilo (cores dos wireframes da PL05)
-   ===================================================================== */
+/* HelpDesk — cores dos wireframes */
 :root {
   --roxo: #5B2A86;
   --roxo-escuro: #2A1240;
@@ -21,7 +19,7 @@ h2 { font-size: 1.15rem; color: var(--roxo); margin: 0 0 12px; }
 .sub { color: var(--cinza); margin: 0 0 20px; }
 .mini { color: var(--cinza); font-size: .85rem; }
 
-/* ---------- barra de topo ---------- */
+/* barra de topo */
 .topo { background: var(--roxo); color: #fff; display: flex; align-items: center; gap: 24px;
         padding: 12px max(24px, calc((100% - 1200px) / 2 + 24px)); }
 .logo { color: #fff; font-weight: 700; text-decoration: none; border: 2px solid #fff; padding: 4px 14px;
@@ -32,7 +30,7 @@ h2 { font-size: 1.15rem; color: var(--roxo); margin: 0 0 12px; }
 .quem { text-align: right; }
 .quem .mini { color: #D9CCE8; display: block; font-size: .8rem; }
 
-/* ---------- página ---------- */
+/* página */
 .pagina { max-width: 1200px; margin: 0 auto; padding: 28px 24px 60px; }
 .cabecalho { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .cartao { background: #fff; border: 1.5px solid var(--borda); border-radius: 12px; padding: 20px 24px;
@@ -40,7 +38,7 @@ h2 { font-size: 1.15rem; color: var(--roxo); margin: 0 0 12px; }
 .grelha { display: grid; grid-template-columns: 3fr 2fr; gap: 20px; align-items: start; }
 @media (max-width: 900px) { .grelha { grid-template-columns: 1fr; } .topo { flex-wrap: wrap; } }
 
-/* ---------- formulários ---------- */
+/* formulários */
 form .campos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
 label em { font-weight: 400; color: var(--cinza); font-style: normal; }
@@ -54,7 +52,7 @@ input[readonly] { background: var(--lilas); border: 1.5px dashed var(--borda); c
 .check input { width: 18px; height: 18px; accent-color: var(--roxo); }
 .botoes { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 
-/* ---------- botões ---------- */
+/* botões */
 .btn { display: inline-block; font: inherit; font-weight: 700; padding: 9px 20px; border-radius: 8px;
        border: 1.5px solid var(--roxo-escuro); background: #fff; color: var(--roxo-escuro); cursor: pointer;
        text-decoration: none; white-space: nowrap; }
@@ -66,7 +64,7 @@ input[readonly] { background: var(--lilas); border: 1.5px dashed var(--borda); c
 .btn-peq { padding: 5px 12px; font-size: .9rem; }
 .btn-perigo { border-color: var(--vermelho); color: var(--vermelho); }
 
-/* ---------- tabelas ---------- */
+/* tabelas */
 .tabela { width: 100%; border-collapse: collapse; background: #fff; border: 1.5px solid var(--borda);
           border-radius: 12px; overflow: hidden; }
 .tabela th { background: var(--lilas); color: var(--roxo); text-align: left; padding: 12px 14px;
@@ -78,7 +76,7 @@ input[readonly] { background: var(--lilas); border: 1.5px dashed var(--borda); c
 .tabela .acoes .btn { margin-left: 6px; }
 .vazio { text-align: center; color: var(--cinza); padding: 40px; }
 
-/* ---------- etiquetas (estado, prioridade) ---------- */
+/* etiquetas (estado, prioridade) */
 .badge { display: inline-block; border: 1.5px solid var(--roxo); color: var(--roxo); border-radius: 999px;
          padding: 1px 11px; font-size: .82rem; font-weight: 600; white-space: nowrap; background: #fff; }
 .badge-Resolvido, .badge-Realizado { background: var(--lilas); }
@@ -86,26 +84,26 @@ input[readonly] { background: var(--lilas); border: 1.5px dashed var(--borda); c
 .badge-Baixa { border-color: #8C8299; color: var(--cinza); }
 .badge-Não, .badge-Inativa { border-color: var(--vermelho); color: var(--vermelho); }
 
-/* ---------- avisos ---------- */
+/* avisos */
 .aviso { border-radius: 10px; padding: 11px 16px; margin-bottom: 18px; font-weight: 500; }
 .aviso-sucesso { background: var(--lilas); border: 1.5px dashed var(--borda); }
 .aviso-erro { background: #FDECEA; border: 1.5px solid #F2B8B0; color: var(--vermelho); }
 .nota { background: var(--lilas); border: 1.5px dashed var(--borda); border-radius: 10px; padding: 10px 14px; }
 
-/* ---------- histórico (linha do tempo) ---------- */
+/* histórico (linha do tempo) */
 .linha-tempo { list-style: none; margin: 0; padding: 0; }
 .linha-tempo li { display: grid; grid-template-columns: 130px 1fr; gap: 12px; padding: 10px 0;
                   border-bottom: 1px dashed var(--borda); }
 .linha-tempo li:last-child { border-bottom: none; }
 .linha-tempo b { display: block; }
 
-/* ---------- ecrã de entrada ---------- */
+/* ecrã de entrada */
 .entrada { max-width: 400px; margin: 8vh auto 0; }
 .entrada .logo-grande { display: block; width: fit-content; margin: 0 auto 8px; background: var(--roxo); color: #fff;
                         font-weight: 700; font-size: 1.5rem; padding: 8px 22px; border-radius: 6px; }
 .entrada .btn { width: 100%; }
 
-/* ---------- dashboard ---------- */
+/* dashboard */
 .contadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 26px; }
 .contador { background: #fff; border: 1.5px solid var(--borda); border-left: 6px solid var(--roxo); border-radius: 10px;
             padding: 14px 18px; }
@@ -113,8 +111,23 @@ input[readonly] { background: var(--lilas); border: 1.5px dashed var(--borda); c
 .contador span { color: var(--cinza); }
 .filtros { align-items: end; margin-bottom: 14px; }
 
-/* ---------- janelas (Atribuir, Agendar) ---------- */
+/* janelas (Atribuir, Agendar) */
 dialog { border: none; border-radius: 14px; padding: 26px 28px; width: min(560px, 92vw); color: inherit;
          box-shadow: 0 20px 60px rgba(42, 18, 64, .25); text-align: left; white-space: normal; }
 dialog::backdrop { background: rgba(42, 18, 64, .45); }
 .tabela .acoes form { display: inline; }
+
+/* barra de progresso do incidente */
+.progresso { list-style: none; display: flex; gap: 8px; padding: 0; margin: 0 0 20px; }
+.progresso li { flex: 1; padding-top: 12px; border-top: 6px solid var(--borda); color: var(--cinza); font-weight: 600;
+                font-size: .9rem; }
+.progresso li.feito { border-top-color: var(--roxo); color: var(--roxo-escuro); }
+.progresso li.atual { border-top-color: var(--laranja); color: var(--roxo-escuro); }
+.progresso li.atual::after { content: " ← agora"; color: #B85F0B; font-weight: 500; }
+
+/* contadores que são links (filtro das contas) */
+a.contador { text-decoration: none; }
+a.contador:hover { background: var(--lilas); }
+.contador-ativo { background: var(--lilas); border-color: var(--roxo); }
+.cartao.vazio .btn { margin-top: 12px; }
+h2 { margin-top: 0; }

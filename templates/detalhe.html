@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, acoes_responsavel %}
 {% block conteudo %}
-{# Ecrã 3 · Detalhe do incidente — igual para todos; o técnico atribuído e o responsável têm ações extra #}
 {% set e_tecnico = eu.perfil == 'Técnico' and inc.id_tecnico == eu.id_utilizador %}
 
 <a href="{{ url_for('lista_incidentes') }}" class="mini">← Voltar</a>
@@ -18,9 +17,16 @@
   {% endif %}
 </div>
 
+{% set passos, atual = L.fase(inc) %}
+<ol class="progresso">
+  {% for passo in passos %}
+    <li class="{{ 'feito' if loop.index0 < atual else ('atual' if loop.index0 == atual else '') }}">{{ passo }}</li>
+  {% endfor %}
+</ol>
+{% if eu.perfil == 'Colaborador' %}<p class="nota">{{ L.proximo_passo(inc) }}</p>{% endif %}
+
 <div class="cartao"><b>Descrição</b><br>{{ inc.descricao }}</div>
 
-{# ---------- Formulário do técnico (UC04 · UC09 · UC10) ---------- #}
 {% if e_tecnico and inc.estado != 'Resolvido' and L.aguarda_recolha(inc) %}
 <p class="nota">À espera da recolha do equipamento. Pode registar intervenções depois de marcar a recolha como «Realizado».</p>
 {% elif e_tecnico and inc.estado != 'Resolvido' %}
@@ -62,9 +68,9 @@
 {% endif %}
 
 <div class="grelha">
-  {# ---------- Histórico ---------- #}
   <section class="cartao">
     <h2>Histórico</h2>
+    {% if eu.perfil == 'Colaborador' %}<p class="mini">As etapas do seu pedido. As notas técnicas ficam com a equipa de TI.</p>{% endif %}
     <ul class="linha-tempo">
       {% for h in historico|reverse %}
       <li>
@@ -76,7 +82,6 @@
   </section>
 
   <div>
-    {# ---------- Recolhas e entregas (UC06: o técnico regista o resultado) ---------- #}
     <section class="cartao">
       <h2>Recolhas e entregas</h2>
       <p class="mini">Necessita recolha do equipamento: <b>{{ 'Sim' if inc.necessita_recolha else 'Não' }}</b></p>
@@ -100,10 +105,9 @@
       </ul>
     </section>
 
-    {# ---------- Material e solução ---------- #}
-    {% if materiais or inc.solucao %}
+    {% if (materiais and eu.perfil != 'Colaborador') or inc.solucao %}
     <section class="cartao">
-      {% if materiais %}
+      {% if materiais and eu.perfil != 'Colaborador' %}
         <h2>Material usado</h2>
         <ul>{% for m in materiais %}<li>{{ m.nome }} · {{ m.quantidade }}</li>{% endfor %}</ul>
       {% endif %}

@@ -1,13 +1,4 @@
-"""
-LIGAÇÃO À BASE DE DADOS (MySQL)
-O servidor MySQL e as tabelas são criados pelo Docker (ver compose.yaml e bd/schema.sql).
-Aqui só se abre a ligação. Usar sempre assim:
-
-    with ligar() as con:
-        con.execute("SELECT * FROM incidente WHERE id_incidente = %s", (1,)).fetchall()
-
-No fim do "with" grava tudo (commit); se houver um erro, desfaz tudo (rollback).
-"""
+# Ligação ao MySQL. Usar: with ligar() as con: con.execute(sql, valores)
 import os
 import time
 from contextlib import contextmanager
@@ -16,8 +7,6 @@ import pymysql
 
 
 class Ligacao:
-    """Pequeno atalho: con.execute(...) devolve logo o cursor, para se poder fazer .fetchall()."""
-
     def __init__(self, con):
         self.con = con
 
@@ -36,7 +25,7 @@ def _abrir():
                 password=os.environ["MYSQL_PASSWORD"],
                 database=os.environ["MYSQL_DATABASE"],
                 charset="utf8mb4",
-                cursorclass=pymysql.cursors.DictCursor,   # cada linha vem como dicionário: linha["coluna"]
+                cursorclass=pymysql.cursors.DictCursor,
             )
         except pymysql.err.OperationalError:
             time.sleep(2)

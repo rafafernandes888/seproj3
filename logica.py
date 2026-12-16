@@ -1,37 +1,23 @@
-"""
-LÓGICA DO HELPDESK (camada do meio da arquitetura da PL05)
-
-Os ecrãs nunca escrevem na base de dados: chamam as funções deste ficheiro.
-Cada função confirma as regras de negócio. Se uma regra falhar, lança ErroRegra
-com uma mensagem clara (RNF02) e NADA é gravado.
-
-Índice
-  1. Listas fixas e utilidades
-  2. Consultas (ler dados)
-  3. Ações do Colaborador   — registar incidente
-  4. Ações do Responsável   — atribuir/reatribuir, agendar recolha/entrega
-  5. Ações do Técnico       — registar intervenção, registar resultado da recolha/entrega
-  6. Ações do Administrador — criar e editar contas
-  7. Entrar (login)
-"""
+# HelpDesk · Grupo 3 — regras de negócio. Só este ficheiro grava na base de dados;
+# se uma regra falha, lança ErroRegra e nada é gravado.
 from datetime import datetime
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from bd.db import ligar
 
-# ---------------------------------------------------------------------
-# 1. Listas fixas e utilidades
-# ---------------------------------------------------------------------
+# Listas fixas e utilidades
 CATEGORIAS = ["Hardware", "Software", "Rede", "Acessos", "Outro"]
 DEPARTAMENTOS = ["Financeiro", "Recursos Humanos", "Comercial", "Operações", "TI"]
 PRIORIDADES = ["Baixa", "Média", "Alta"]
 ESTADOS = ["Aberto", "Em curso", "Resolvido"]
 PERFIS = ["Colaborador", "Técnico", "Responsável", "Administrador"]
+PERFIS_PLURAL = {"Colaborador": "Colaboradores", "Técnico": "Técnicos",
+                 "Responsável": "Responsáveis", "Administrador": "Administradores"}
 
 
 class ErroRegra(Exception):
-    """Uma regra não foi cumprida. O ecrã mostra a mensagem ao utilizador."""
+    pass
 
 
 def agora():
@@ -39,22 +25,18 @@ def agora():
 
 
 def codigo(id_incidente):
-    """1 -> 'INC-0001'"""
     return f"INC-{id_incidente:04d}"
 
 
 def username(id_utilizador):
-    """1 -> 'U001' (é com isto que se entra na aplicação)"""
     return f"U{id_utilizador:03d}"
 
 
 def data_curta(texto):
-    """'2026-11-19 09:40' -> '19/11 09:40'"""
     return datetime.strptime(texto, "%Y-%m-%d %H:%M").strftime("%d/%m %H:%M") if texto else ""
 
 
 def data_longa(texto):
-    """'2026-11-19 09:40' -> '19/11/2026 09:40'"""
     return datetime.strptime(texto, "%Y-%m-%d %H:%M").strftime("%d/%m/%Y %H:%M") if texto else ""
 
 
@@ -64,16 +46,13 @@ def _executar(sql, parametros=()):
 
 
 def _historico(con, id_incidente, id_utilizador, texto, estado_novo=None):
-    """Acrescenta uma linha ao histórico do incidente (RNF03: data/hora e autor)."""
     con.execute(
         "INSERT INTO intervencao (id_incidente, id_utilizador, data_hora, descricao, estado_novo) VALUES (%s, %s, %s, %s, %s)",
         (id_incidente, id_utilizador, agora(), texto, estado_novo),
     )
 
 
-# ---------------------------------------------------------------------
-# 2. Consultas
-# ---------------------------------------------------------------------
+# Consultas
 def utilizadores(perfil=None):
     if perfil:
         return _executar("SELECT * FROM utilizador WHERE perfil = %s AND ativo = 1 ORDER BY nome", (perfil,))
@@ -92,7 +71,6 @@ _SQL_INCIDENTES = """SELECT i.*, c.nome AS colaborador, t.nome AS tecnico
 
 
 def incidentes(id_colaborador=None, id_tecnico=None):
-    """Lista de incidentes com o nome do colaborador e do técnico. Filtra por colaborador ou técnico (RNF01)."""
     if id_colaborador:
         return _executar(_SQL_INCIDENTES + " WHERE i.id_colaborador = %s ORDER BY i.id_incidente DESC", (id_colaborador,))
     if id_tecnico:
@@ -105,6 +83,18 @@ def incidente(id_incidente):
     if not linhas:
         raise ErroRegra("Incidente não encontrado.")
     return linhas[0]
+
+
+def historico_colaborador(id_incidente):
+    visivel = []
+    for h in historico(id_incidente):
+        tecnica = h["perfil"] == "Técnico" and not h["descricao"].startswith(("Recolha", "Entrega", "Indicou"))
+        if not tecnica:
+            visivel.append(h)
+        elif h["estado_novo"]:
+            h["descricao"] = "O técnico atualizou o pedido."
+            visivel.append(h)
+    return visivel
 
 
 def historico(id_incidente):
@@ -125,26 +115,21 @@ def materiais(id_incidente):
 
 
 def _ultimo(id_incidente, tipo):
-    """O agendamento mais recente de um tipo ('Recolha' ou 'Entrega'), ou None."""
     lista = [a for a in agendamentos(id_incidente) if a["tipo"] == tipo]
     return lista[-1] if lista else None
 
 
 def agendamento_pendente(id_incidente):
-    """A recolha ou entrega que ainda está «Agendado» (o técnico tem de registar o resultado), ou None."""
     pendentes = [a for a in agendamentos(id_incidente) if a["estado"] == "Agendado"]
     return pendentes[-1] if pendentes else None
 
 
 def aguarda_recolha(inc):
-    """True se o técnico indicou que é preciso recolher o equipamento e a recolha ainda não foi realizada."""
     recolha = _ultimo(inc["id_incidente"], "Recolha")
     return bool(inc["necessita_recolha"]) and (recolha is None or recolha["estado"] != "Realizado")
 
 
 def data_minima(id_incidente, tipo):
-    """O agendamento novo tem de ser depois desta data: a tentativa anterior do mesmo tipo
-    e, para a entrega, a recolha do equipamento. None se não houver nenhuma."""
     datas = []
     anterior = _ultimo(id_incidente, tipo)
     if anterior:
@@ -157,7 +142,6 @@ def data_minima(id_incidente, tipo):
 
 
 def pode_agendar_recolha(inc):
-    """RNG06: só se o técnico indicou a necessidade. Pode reagendar se a última recolha não foi realizada."""
     if not inc["necessita_recolha"] or inc["estado"] == "Resolvido":
         return False
     ultima = _ultimo(inc["id_incidente"], "Recolha")
@@ -165,7 +149,6 @@ def pode_agendar_recolha(inc):
 
 
 def pode_agendar_entrega(inc):
-    """A entrega só faz sentido depois de resolvido e se o equipamento foi mesmo recolhido."""
     if inc["estado"] != "Resolvido":
         return False
     recolha = _ultimo(inc["id_incidente"], "Recolha")
@@ -175,33 +158,92 @@ def pode_agendar_entrega(inc):
     return entrega is None or entrega["estado"] == "Não realizado"
 
 
+# Para os ecrãs: barra de progresso, próximo passo e ordenação
+
+def fase(inc):
+    passos = ["Registado", "Atribuído", "Em curso", "Resolvido"]
+    recolha = _ultimo(inc["id_incidente"], "Recolha")
+    if recolha and recolha["estado"] == "Realizado":
+        passos.append("Entregue")
+    if inc["estado"] == "Resolvido":
+        entrega = _ultimo(inc["id_incidente"], "Entrega")
+        atual = 4 if entrega and entrega["estado"] == "Realizado" else 3
+    elif inc["estado"] == "Em curso":
+        atual = 2
+    else:
+        atual = 1 if inc["id_tecnico"] else 0
+    return passos, atual
+
+
+def proximo_passo(inc):
+    pendente = agendamento_pendente(inc["id_incidente"])
+    if pendente:
+        return f"{pendente['tipo']} do equipamento marcada para {data_curta(pendente['data_hora_prevista'])}."
+    if inc["estado"] == "Resolvido":
+        if pode_agendar_entrega(inc):
+            return "Resolvido. A equipa vai marcar a entrega do equipamento."
+        return "Resolvido."
+    if not inc["id_tecnico"]:
+        return "À espera de ser atribuído a um técnico."
+    if aguarda_recolha(inc):
+        return "O técnico pediu a recolha do equipamento. A data vai ser marcada."
+    if inc["estado"] == "Aberto":
+        return f"Atribuído a {inc['tecnico']}. A análise vai começar."
+    return f"Em tratamento por {inc['tecnico']}."
+
+
+def o_que_fazer(inc):
+    pendente = agendamento_pendente(inc["id_incidente"])
+    if pendente:
+        return f"Registar o resultado da {pendente['tipo'].lower()} ({data_curta(pendente['data_hora_prevista'])})"
+    if inc["estado"] == "Resolvido":
+        return "Nada a fazer"
+    if aguarda_recolha(inc):
+        return "À espera que a recolha seja marcada"
+    if inc["estado"] == "Aberto":
+        return "Começar a análise"
+    return "Continuar o tratamento"
+
+
+ORDEM_PRIORIDADE = {"Alta": 0, "Média": 1, "Baixa": 2}
+
+
+def por_prioridade(lista):
+    # primeiro os por resolver, depois a prioridade (Alta primeiro), depois os mais antigos
+    def ordem(i):
+        return (i["estado"] == "Resolvido", ORDEM_PRIORIDADE[i["prioridade"]], i["data_hora_registo"])
+    return sorted(lista, key=ordem)
+
+
+def contar_estados(lista):
+    resumo = {}
+    for estado in ESTADOS:
+        resumo[estado] = len([i for i in lista if i["estado"] == estado])
+    return resumo
+
+
 def contadores():
-    """Números do dashboard do responsável."""
     todos = incidentes()
     hoje = datetime.now().strftime("%Y-%m-%d")
     agendados_hoje = _executar(
         "SELECT COUNT(*) AS n FROM agendamento WHERE estado = 'Agendado' AND data_hora_prevista LIKE %s", (hoje + "%",)
     )[0]["n"]
-    por_reagendar = 0   # recolhas ou entregas que falharam e ainda não foram reagendadas
+    por_reagendar = 0
     for inc in todos:
         if pode_agendar_recolha(inc) and _ultimo(inc["id_incidente"], "Recolha") is not None:
             por_reagendar += 1
         elif pode_agendar_entrega(inc) and _ultimo(inc["id_incidente"], "Entrega") is not None:
             por_reagendar += 1
     return {
-        "Por atribuir": sum(1 for i in todos if not i["id_tecnico"] and i["estado"] != "Resolvido"),
-        "Em curso": sum(1 for i in todos if i["estado"] == "Em curso"),
+        "Por atribuir": len([i for i in todos if not i["id_tecnico"] and i["estado"] != "Resolvido"]),
+        "Em curso": len([i for i in todos if i["estado"] == "Em curso"]),
         "Recolhas/entregas hoje": agendados_hoje,
         "Por reagendar": por_reagendar,
     }
 
 
-# ---------------------------------------------------------------------
-# 3. Colaborador
-# ---------------------------------------------------------------------
+# Colaborador
 def registar_incidente(id_colaborador, titulo, descricao, categoria, prioridade):
-    """UC01 · RNG01: fica ligado ao colaborador · RNG02: começa sempre em «Aberto».
-    O departamento vem da conta do colaborador (definido pelo administrador)."""
     if not titulo.strip() or not descricao.strip():
         raise ErroRegra("Preencha o título e a descrição do problema.")
     if categoria not in CATEGORIAS or prioridade not in PRIORIDADES:
@@ -220,12 +262,8 @@ def registar_incidente(id_colaborador, titulo, descricao, categoria, prioridade)
         return cursor.lastrowid
 
 
-# ---------------------------------------------------------------------
-# 4. Responsável
-# ---------------------------------------------------------------------
+# Responsável
 def atribuir(id_incidente, id_tecnico, id_responsavel, prioridade=None):
-    """UC03 · RNG03: só o responsável atribui. Na reatribuição o histórico mantém-se.
-    O responsável pode também ajustar a prioridade sugerida pelo colaborador."""
     inc = incidente(id_incidente)
     if inc["estado"] == "Resolvido":
         raise ErroRegra("Um incidente resolvido já não pode ser atribuído.")
@@ -249,7 +287,6 @@ def atribuir(id_incidente, id_tecnico, id_responsavel, prioridade=None):
 
 
 def agendar(id_incidente, id_responsavel, tipo, data_hora):
-    """UC05 · RNG05: sempre ligado a um incidente · RNG06: recolha só se o técnico indicou."""
     inc = incidente(id_incidente)
     if tipo == "Recolha" and not pode_agendar_recolha(inc):
         raise ErroRegra("Só é possível agendar a recolha se o técnico indicou que é necessária e não há outra pendente.")
@@ -276,17 +313,9 @@ def agendar(id_incidente, id_responsavel, tipo, data_hora):
         _historico(con, id_incidente, id_responsavel, f"{tipo} agendada para {data_curta(data_hora)}.")
 
 
-# ---------------------------------------------------------------------
-# 5. Técnico
-# ---------------------------------------------------------------------
+# Técnico
 def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, solucao="",
                          material_nome="", material_quantidade=1, necessita_recolha=False):
-    """
-    UC04 + UC09 + UC10.
-    - Só o técnico atribuído intervém (RNF01).
-    - A primeira intervenção passa o incidente de «Aberto» a «Em curso» (RNG02).
-    - Só passa a «Resolvido» vindo de «Em curso» e com a solução escrita (RNG02, RNG04).
-    """
     inc = incidente(id_incidente)
     if inc["id_tecnico"] != id_tecnico:
         raise ErroRegra("Só o técnico atribuído pode registar intervenções neste incidente.")
@@ -312,7 +341,7 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
             raise ErroRegra("O incidente tem de estar «Em curso» antes de ser resolvido.")
         if not solucao.strip():
             raise ErroRegra("Para resolver o incidente tem de escrever a solução.")
-        # Ordem do TO BE: recolha → reparação → resolver → entrega
+        # só resolve depois de o equipamento ser recolhido
         recolha = _ultimo(id_incidente, "Recolha")
         if (inc["necessita_recolha"] or necessita_recolha) and (recolha is None or recolha["estado"] != "Realizado"):
             raise ErroRegra("Ainda não pode resolver: o equipamento precisa de recolha e a recolha ainda não foi realizada.")
@@ -337,7 +366,6 @@ def registar_intervencao(id_incidente, id_tecnico, descricao, estado_novo=None, 
 
 
 def registar_resultado(id_agendamento, id_tecnico, realizado):
-    """UC06: o técnico confirma se a recolha/entrega foi feita. Se não foi, o responsável reagenda."""
     linhas = _executar("SELECT * FROM agendamento WHERE id_agendamento = %s", (id_agendamento,))
     if not linhas:
         raise ErroRegra("Agendamento não encontrado.")
@@ -357,9 +385,7 @@ def registar_resultado(id_agendamento, id_tecnico, realizado):
         _historico(con, ag["id_incidente"], id_tecnico, texto)
 
 
-# ---------------------------------------------------------------------
-# 6. Administrador
-# ---------------------------------------------------------------------
+# Administrador
 def _validar_conta(nome, email, perfil, id_utilizador=None):
     if not nome.strip() or not email.strip():
         raise ErroRegra("Preencha o nome e o email.")
@@ -383,7 +409,6 @@ def _validar_palavra_passe(palavra_passe, confirmacao):
 
 
 def criar_conta(nome, email, perfil, departamento, palavra_passe, confirmacao):
-    """UC07: o administrador cria a conta e dá a palavra-passe inicial (escrita duas vezes). Devolve o username (U00X)."""
     _validar_conta(nome, email, perfil)
     _validar_palavra_passe(palavra_passe, confirmacao)
     with ligar() as con:
@@ -395,7 +420,6 @@ def criar_conta(nome, email, perfil, departamento, palavra_passe, confirmacao):
 
 
 def editar_conta(id_utilizador, nome, email, perfil, departamento, ativo, palavra_passe="", confirmacao=""):
-    """UC07: editar dados, perfil, desativar a conta ou definir uma nova palavra-passe."""
     _validar_conta(nome, email, perfil, id_utilizador)
     if palavra_passe or confirmacao:
         _validar_palavra_passe(palavra_passe, confirmacao)
@@ -411,11 +435,8 @@ def editar_conta(id_utilizador, nome, email, perfil, departamento, ativo, palavr
             )
 
 
-# ---------------------------------------------------------------------
-# 7. Entrar (UC08)
-# ---------------------------------------------------------------------
+# Entrar
 def autenticar(texto_username, palavra_passe):
-    """Recebe 'U001' e a palavra-passe. Devolve o utilizador ou lança ErroRegra."""
     numero = texto_username.strip().upper().lstrip("U")
     conta = utilizador(int(numero)) if numero.isdigit() else None
     if not conta or not check_password_hash(conta["palavra_passe"], palavra_passe):

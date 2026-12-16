@@ -4,14 +4,12 @@
 <h1>{{ saudacao }}, {{ eu.nome.split()[0] }}</h1>
 <p class="sub">Resumo da equipa · {{ hoje }}</p>
 
-{# ----- Contadores ----- #}
 <div class="contadores">
   {% for texto, numero in contadores.items() %}
     <div class="contador"><b>{{ numero }}</b><span>{{ texto }}</span></div>
   {% endfor %}
 </div>
 
-{# ----- Filtros (submetem sozinhos quando se muda a escolha) ----- #}
 <form class="cabecalho filtros" method="get">
   <h2 style="margin:0">Incidentes</h2>
   <div class="campos" style="min-width:min(680px, 100%)">

@@ -3,30 +3,41 @@
 {% block conteudo %}
 <div class="cabecalho">
   <div>
-    <h1>Os meus incidentes</h1>
-    <p class="sub">Acompanhe aqui o estado dos problemas que registou.</p>
+    <h1>{{ saudacao }}, {{ eu.nome.split()[0] }}</h1>
+    <p class="sub">Tem algum problema com o computador, a rede ou um acesso? Registe-o aqui e acompanhe-o até ficar resolvido.</p>
   </div>
   <a class="btn btn-pri" href="{{ url_for('novo_incidente') }}" style="margin-bottom:20px">+ Novo incidente</a>
 </div>
 
+{% if incidentes %}
+<div class="contadores">
+  <div class="contador"><b>{{ resumo['Aberto'] }}</b><span>Abertos</span></div>
+  <div class="contador"><b>{{ resumo['Em curso'] }}</b><span>Em curso</span></div>
+  <div class="contador"><b>{{ resumo['Resolvido'] }}</b><span>Resolvidos</span></div>
+</div>
+
+<h2>Os meus incidentes</h2>
 <table class="tabela">
   <thead>
-    <tr><th>ID</th><th>Título</th><th>Categoria</th><th>Prioridade</th><th>Estado</th><th>Técnico</th><th></th></tr>
+    <tr><th>ID</th><th>Título</th><th>Estado</th><th>Próximo passo</th><th></th></tr>
   </thead>
   <tbody>
     {% for inc in incidentes %}
     <tr>
       <td><b>{{ L.codigo(inc.id_incidente) }}</b></td>
-      <td>{{ inc.titulo }}</td>
-      <td>{{ inc.categoria }}</td>
-      <td>{{ badge(inc.prioridade) }}</td>
+      <td>{{ inc.titulo }}<br><span class="mini">{{ inc.categoria }} · registado a {{ L.data_curta(inc.data_hora_registo) }}</span></td>
       <td>{{ badge(inc.estado) }}</td>
-      <td>{{ inc.tecnico or 'por atribuir' }}</td>
+      <td>{{ L.proximo_passo(inc) }}</td>
       <td class="acoes"><a class="btn btn-peq" href="{{ url_for('detalhe', id_incidente=inc.id_incidente) }}">Ver</a></td>
     </tr>
-    {% else %}
-    <tr><td colspan="7" class="vazio">Ainda não registou nenhum incidente.</td></tr>
     {% endfor %}
   </tbody>
 </table>
+{% else %}
+<div class="cartao vazio">
+  <h2>Ainda não registou nenhum incidente</h2>
+  <p>Quando tiver um problema, registe-o aqui: a equipa de TI fica logo a saber e pode acompanhar tudo nesta página.</p>
+  <a class="btn btn-pri" href="{{ url_for('novo_incidente') }}">Registar o primeiro incidente</a>
+</div>
+{% endif %}
 {% endblock %}
